@@ -18,7 +18,7 @@ const Contact = () => {
       <div className="p-5 space-y-5 bg-white dark:bg-neutral-900">
         <img
           src="/images/avatar.webp"
-          alt="Sebastien"
+          alt="kikock"
           width={80}
           height={80}
           className="size-20 rounded-full object-cover"

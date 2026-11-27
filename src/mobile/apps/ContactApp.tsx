@@ -1,37 +1,41 @@
 import { ExternalLink, Mail } from "lucide-react";
 
 import AppFrame from "#mobile/AppFrame";
-import { socials } from "#constants/index";
-
-const EMAIL = "contact@latodev.pro";
+import { contactEmail, socials } from "#constants/index";
+import { useTranslation } from "#i18n/index";
 
 /**
  * Contact. The one screen that genuinely gains from being on a phone: the email
  * row is a real mailto, so tapping it opens Mail with the address filled in.
  */
-const ContactApp = () => (
-  <AppFrame title="Contact">
-    <div className="contact-card">
-      <img src="/images/avatar.webp" alt="Sebastien Lato" />
-      <h2>Sebastien Lato</h2>
-      <p>Mobile &amp; web developer</p>
-    </div>
+const ContactApp = () => {
+  const { language, t } = useTranslation();
+  const roleLabel =
+    language === "zh-CN"
+      ? "全栈与 AI 开发者"
+      : "Full-stack & AI developer";
 
-    <p className="contact-blurb">
-      Got an idea? A bug to squash? Or just wanna talk tech? I&apos;m in.
-    </p>
+  return (
+    <AppFrame title={t("contact.title")}>
+      <div className="contact-card">
+        <img src="/images/avatar.webp" alt="kikock" />
+        <h2>kikock</h2>
+        <p>{roleLabel}</p>
+      </div>
 
-    <a className="contact-email" href={`mailto:${EMAIL}`}>
-      <span className="glyph">
-        <Mail size={18} />
-      </span>
-      <span>
-        <strong>Email me</strong>
-        <small>{EMAIL}</small>
-      </span>
-    </a>
+      <p className="contact-blurb">{t("contact.description")}</p>
 
-    <h2 className="files-section">Elsewhere</h2>
+      <a className="contact-email" href={`mailto:${contactEmail}`}>
+        <span className="glyph">
+          <Mail size={18} />
+        </span>
+        <span>
+          <strong>{t("contact.heading")}</strong>
+          <small>{contactEmail}</small>
+        </span>
+      </a>
+
+      <h2 className="files-section">{t("nc.elsewhere")}</h2>
 
     <ul className="contact-socials">
       {socials.map(({ id, bg, link, icon, text }) => (
@@ -58,6 +62,7 @@ const ContactApp = () => (
       ))}
     </ul>
   </AppFrame>
-);
+  );
+};
 
 export default ContactApp;
