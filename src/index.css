@@ -1,0 +1,3044 @@
+/* The @font-face rules, self-hosted — see the file for why they are not a
+   <link> to Google any more. Inlined into this bundle, so no extra request. */
+@import "./fonts.css";
+
+@import "tailwindcss";
+
+/* The phone shell, kept in its own file — it shares this file's tokens and
+   glass utilities but none of its layout, and the two never render together. */
+@import "./mobile.css";
+
+/* Class-based dark mode: `dark:` utilities react to the .dark class on <main> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+html,
+body {
+  width: 100dvw;
+  overflow: hidden;
+  height: 100dvh;
+  background-color: #1b1b3a;
+}
+
+@theme {
+  --font-georama: "Georama", sans-serif;
+  --font-roboto: "Roboto Mono", monospace;
+  --breakpoint-3xl: 1920px;
+
+  /*
+   * The accent, as Tailwind colours, so `bg-accent`, `text-accent-label` and
+   * `bg-accent/20` all work. These are the defaults; <main> overrides them with
+   * whatever colour is picked, and descendants inherit that.
+   *
+   * They are redeclared on <main> rather than pointed at a second variable from
+   * here. A var() inside a *custom property* is resolved on the element the
+   * property is declared on — at :root, where the runtime accent does not
+   * exist — so the indirection silently froze every one of these at its
+   * fallback and no amount of setting the accent later could move it.
+   */
+  --color-accent: #0a84ff;
+  --color-accent-on: #ffffff;
+  /* The accent as a wash behind text, and as text itself */
+  --color-accent-soft: rgb(10 132 255 / 0.14);
+  --color-accent-label: #0a84ff;
+
+  /* macOS draws its focus ring in the accent colour */
+  --color-focus-ring: #0a84ff;
+
+  /* macOS 27 walked back Tahoe's 16px: one radius for every window, and a
+     noticeably squarer one. The header's top corners stay concentric with it. */
+  --radius-window: 12px;
+}
+
+/*
+ * Liquid Glass. The distinction that matters: this is *clear*, not frosted.
+ * Pre-26 vibrancy hid the backdrop behind heavy blur and a thick tint; Liquid
+ * Glass keeps it legible through the surface and sells the material with
+ * refraction at the rim instead.
+ *
+ * So blur stays low and tint stays light, and readability comes from
+ * `--glass-backdrop` — a brightness/saturation pass that pushes whatever is
+ * behind toward one end of the range (up in light, down in dark) so label text
+ * has something consistent to sit on. Covering the wallpaper up with opacity
+ * would be the easy fix and the wrong look.
+ */
+@layer base {
+  :root {
+    /*
+     * Blur at the Ultraclear end of the slider. Everything past that end is
+     * worked out on <main> — see "The Liquid Glass slider" below — because
+     * macOS 27 frosts mostly with blur: at Default the backdrop is already
+     * reduced to soft colour, and at Tinted to nearly a flat wash of it.
+     */
+    --glass-blur: 4px;
+    --glass-backdrop: saturate(1.8);
+    --glass-tint: 255 255 255;
+    /*
+     * Each surface's white fill at the two ends of the slider, read off
+     * 9to5Mac's Ultraclear / Default / Fully Tinted captures of the shipping
+     * release. Tinted is *not* a white panel: the fully tinted dock is the
+     * wallpaper's own colour, diffused — so the fill rises only a little and
+     * the blur does the rest.
+     */
+    /* The dock holds no small text, so it can stay clearer than the popovers */
+    --glass-alpha-clear: 0.1;
+    --glass-alpha-tinted: 0.2;
+    --glass-alpha-thick-clear: 0.5;
+    --glass-alpha-thick-tinted: 0.74;
+    /*
+     * Spotlight is its own case. Every other popover is small, anchored to the
+     * thing that opened it, and therefore sits over a known patch of screen;
+     * this one is the width of a window, lands in the middle of the desktop,
+     * and covers whatever happens to be under it. It also carries the densest
+     * small text in the app — a result list, two columns of it — so it stays
+     * near-opaque at every slider position: at the shared popover fill the
+     * folder names in a Finder window behind were legible *through* the rows.
+     */
+    --glass-alpha-spotlight-clear: 0.86;
+    --glass-alpha-spotlight-tinted: 0.94;
+    --glass-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.35);
+
+    /* Rim geometry. macOS bends light through a band a few px wide, not a
+       hairline, and the band is proportionally wider on small controls. */
+    --glass-edge: 6px;
+    --glass-edge-blur: 8px;
+    --glass-edge-filter: brightness(1.12) saturate(1.4);
+
+    /*
+     * macOS 27's rim: "a darkened edge and brighter specular highlights".
+     *
+     * The dark edge is a half-pixel line just outside the pane, which is what
+     * separates glass from a busy wallpaper without a heavy shadow. The
+     * specular is brighter than Tahoe's and more even — 27 made refraction
+     * "more uniform", and the captures show a lit rim all the way round, hot
+     * at the top-left and bottom-right rather than lit only at one corner.
+     */
+    --glass-dark-edge: rgb(0 0 0 / 0.16);
+    --glass-specular: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 1) 0%,
+      rgb(255 255 255 / 0.6) 18%,
+      rgb(255 255 255 / 0.28) 42%,
+      rgb(255 255 255 / 0.28) 58%,
+      rgb(255 255 255 / 0.6) 84%,
+      rgb(255 255 255 / 0.9) 100%
+    );
+    --glass-inner-glow: inset 0 1px 0 0 rgb(255 255 255 / 0.6);
+
+    /* Space a zoomed window must leave for the dock: the container's own 72px
+       plus its bottom-5 offset. Grows at 3xl, where the icons step up to
+       size-20, and collapses below sm, where the dock is hidden entirely. */
+    --dock-inset: 92px;
+
+    /*
+     * Window chrome — toolbar and sidebar, one continuous surface in 27. The
+     * captures show it barely moving with the slider: heavily diffused at every
+     * position, the wallpaper's colour and none of its detail, so a Finder
+     * window behind never reads through a sidebar.
+     */
+    --glass-chrome-alpha-clear: 0.4;
+    --glass-chrome-alpha-tinted: 0.56;
+    --glass-chrome-blur: 40px;
+    --glass-hairline: rgb(0 0 0 / 0.12);
+
+    /* A window's own edge, and the shadow it drops. Separate from the chrome
+       hairline above: this one has to hold its own against the wallpaper
+       rather than against the window's contents. */
+    --window-rim: rgb(0 0 0 / 0.14);
+    --window-rim-focused: rgb(0 0 0 / 0.2);
+    /* Pulled further apart for macOS 27, which made the front window easier
+       to pick out: the ones behind sit flatter, the front one lifts higher */
+    --window-shadow-soft: 0 6px 18px -10px rgb(0 0 0 / 0.28),
+      0 1px 3px rgb(0 0 0 / 0.1);
+    --window-shadow-front: 0 30px 72px -14px rgb(0 0 0 / 0.5),
+      0 3px 10px rgb(0 0 0 / 0.18);
+
+    /*
+     * Menus — the Apple menu, the app menus, right-click menus. Their own
+     * material, measured off a real macOS 27 menu rather than shared with the
+     * popovers: Apple's slider does not reach menus, and the menu is not a
+     * tinted pane. It mixes the blurred backdrop about a third of the way to
+     * one neutral grey, so it *lightens* what is dark behind it and darkens
+     * what is light — solved from the same menu sampled over sky and over a
+     * dark toolbar. The edge is a hairline, not a rim: no lens band, no ring.
+     */
+    --menu-tint: 246 246 246;
+    --menu-alpha: 0.7;
+    --menu-blur: 24px;
+    --menu-edge: rgb(0 0 0 / 0.12);
+    --menu-inner-edge: rgb(255 255 255 / 0.5);
+
+    /* Control Center's modules, and the line their sliders are drawn in */
+    --cc-alpha: 0.22;
+    --cc-slider-fill: rgb(0 0 0 / 0.75);
+    --cc-slider-track: rgb(0 0 0 / 0.15);
+
+    /* Toolbar buttons: capsules of brighter glass sitting on the chrome */
+    --glass-control: rgb(255 255 255 / 0.6);
+  }
+
+  .dark {
+    --glass-backdrop: saturate(1.6) brightness(0.8);
+    --glass-tint: 8 8 12;
+    /* Higher than light: the dark tint is near-black, and at the light values
+       a bright wallpaper lifted it to a muddy grey */
+    --glass-alpha-clear: 0.22;
+    --glass-alpha-tinted: 0.36;
+    --glass-alpha-thick-clear: 0.52;
+    --glass-alpha-thick-tinted: 0.76;
+    /* Slightly under the light value: the dark tint swallows what is behind
+       it faster at the same alpha */
+    --glass-alpha-spotlight-clear: 0.78;
+    --glass-alpha-spotlight-tinted: 0.9;
+    --glass-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.6);
+    --glass-edge-filter: brightness(1.3) saturate(1.35);
+    /* The dark edge has to be darker to show against dark glass at all */
+    --glass-dark-edge: rgb(0 0 0 / 0.55);
+    --glass-specular: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.6) 0%,
+      rgb(255 255 255 / 0.28) 18%,
+      rgb(255 255 255 / 0.1) 42%,
+      rgb(255 255 255 / 0.1) 58%,
+      rgb(255 255 255 / 0.26) 84%,
+      rgb(255 255 255 / 0.45) 100%
+    );
+    --glass-inner-glow: inset 0 1px 0 0 rgb(255 255 255 / 0.2);
+
+    --glass-chrome-alpha-clear: 0.44;
+    --glass-chrome-alpha-tinted: 0.6;
+    --glass-hairline: rgb(255 255 255 / 0.12);
+
+    /*
+     * The rim flips to light and does most of the work here — a dark window
+     * against a dark wallpaper has no other edge. The shadow deepens with it:
+     * the same black that reads as a soft drop against a light desktop is
+     * barely there against this one.
+     */
+    --window-rim: rgb(255 255 255 / 0.14);
+    --window-rim-focused: rgb(255 255 255 / 0.26);
+    --window-shadow-soft: 0 6px 20px -10px rgb(0 0 0 / 0.5),
+      0 1px 3px rgb(0 0 0 / 0.3);
+    --window-shadow-front: 0 32px 80px -14px rgb(0 0 0 / 0.85),
+      0 3px 12px rgb(0 0 0 / 0.5);
+
+    /* 35% of mid-grey (128) over the backdrop — solved per channel from a
+       real dark-mode menu: 0.32–0.39 alpha, 123–136 tint */
+    --menu-tint: 128 128 128;
+    --menu-alpha: 0.35;
+    /* Sampled across the top edge: one dark pixel at half strength, then one
+       a touch lighter than the fill */
+    --menu-edge: rgb(0 0 0 / 0.5);
+    --menu-inner-edge: rgb(255 255 255 / 0.1);
+
+    --cc-alpha: 0.1;
+    --cc-slider-fill: rgb(255 255 255 / 0.95);
+    --cc-slider-track: rgb(255 255 255 / 0.22);
+
+    --glass-control: rgb(255 255 255 / 0.12);
+  }
+
+  /*
+   * The Liquid Glass slider — macOS 27's answer to Tahoe's legibility
+   * complaints, in System Settings → Appearance. Three notches, Ultraclear,
+   * Default and Fully Tinted, at 0, 0.5 and 1; the store defaults to the
+   * middle one, as 27 does.
+   *
+   * Each surface's fill runs straight between its two endpoints above. The
+   * blur scale is what really moves, and on a curve rather than a line: ×0.5
+   * at Ultraclear, where the backdrop stays sharp and the rim carries the
+   * material; ×3.4 at Default, where the dock's 4px becomes ~14 and the
+   * wallpaper survives as soft shapes; ×10 at Tinted, 40px, where it washes
+   * to one colour. Linear put Default at 21px, which the captures do not show.
+   * The chrome has its own, gentler scale — it is diffused at every position.
+   *
+   * Declared on <main>, where `--glass-level` is set, and not on :root: a var()
+   * in a custom property resolves where the property is declared, and :root
+   * cannot see a value set on its child. `.dark` needs no copy of this — it
+   * only moves the endpoints, and these read whichever endpoints are in force.
+   *
+   * `.reduce-transparency` sets the finished values outright, on the same
+   * element with a class selector, so it beats this at any slider position.
+   */
+  main {
+    --glass-level-safe: clamp(0, var(--glass-level, 0.5), 1);
+    --glass-alpha: calc(
+      var(--glass-alpha-clear) +
+        (var(--glass-alpha-tinted) - var(--glass-alpha-clear)) * var(--glass-level-safe)
+    );
+    --glass-alpha-thick: calc(
+      var(--glass-alpha-thick-clear) +
+        (var(--glass-alpha-thick-tinted) - var(--glass-alpha-thick-clear)) *
+        var(--glass-level-safe)
+    );
+    --glass-alpha-spotlight: calc(
+      var(--glass-alpha-spotlight-clear) +
+        (var(--glass-alpha-spotlight-tinted) - var(--glass-alpha-spotlight-clear)) *
+        var(--glass-level-safe)
+    );
+    --glass-chrome-alpha: calc(
+      var(--glass-chrome-alpha-clear) +
+        (var(--glass-chrome-alpha-tinted) - var(--glass-chrome-alpha-clear)) *
+        var(--glass-level-safe)
+    );
+    --glass-blur-scale: calc(
+      0.5 + 2 * var(--glass-level-safe) + 7.5 * var(--glass-level-safe) * var(--glass-level-safe)
+    );
+    --glass-chrome-blur-scale: calc(0.7 + 0.6 * var(--glass-level-safe));
+  }
+
+  /*
+   * Reduce transparency — the accessibility setting this whole material has
+   * been waiting for. `prefers-reduced-motion` is honoured throughout; this is
+   * its twin, and the one that matters for a design built on see-through.
+   *
+   * Applied by turning the tokens off rather than by overriding each surface.
+   * Almost nothing in this file carries the `glass` class in the DOM — the
+   * popovers `@apply` it, which inlines the declarations into their own rules —
+   * so a `.reduce-transparency .glass` selector would reach hardly any of them.
+   * The tokens inherit, and every one of those inlined declarations reads them.
+   *
+   * Placed after `.dark` on purpose: both land on the same element at the same
+   * specificity, so this only wins by coming later.
+   *
+   * The values are chosen to stay *valid* as well as flat. `--glass-backdrop`
+   * feeds a `backdrop-filter` alongside a blur, so it becomes a no-op filter
+   * rather than `none`, which cannot be mixed with functions. `--glass-inner-glow`
+   * feeds a `box-shadow` list, so it becomes a transparent shadow rather than
+   * `none`, which would invalidate the whole declaration.
+   */
+  .reduce-transparency {
+    /*
+     * A multiplier rather than zeroing the blur tokens themselves, because
+     * `glass-thick` and `glass-tight` re-declare those on the element that uses
+     * them — an `@apply` inlines them into that rule, and a declaration on the
+     * element beats one inherited from here. Spotlight and Quick Look kept
+     * their blur that way. Nothing below <main> re-declares the scale, so
+     * this reaches every one of them — and <main>'s own, which the Liquid
+     * Glass slider drives, loses to it on specificity.
+     *
+     * Behind an opaque fill the blur was invisible, but it still cost a
+     * compositing layer and a real blur pass per frame — which is most of what
+     * someone turning this on is trying to get away from.
+     */
+    --glass-blur-scale: 0;
+    --glass-chrome-blur-scale: 0;
+    --glass-backdrop: saturate(1);
+    --glass-edge-filter: saturate(1);
+
+    --glass-alpha: 1;
+    --glass-alpha-thick: 1;
+    --glass-alpha-spotlight: 1;
+    --glass-chrome-alpha: 1;
+    --glass-dark-edge: rgb(0 0 0 / 0);
+    --menu-alpha: 1;
+    --cc-alpha: 1;
+
+    /* The rim and the sheen are the material announcing itself, which is the
+       part being asked for less of */
+    --glass-specular: none;
+    --glass-inner-glow: 0 0 rgb(0 0 0 / 0);
+    --glass-edge: 0px;
+
+    /*
+     * The menu bar is the one surface with no background at all — it reads
+     * straight off the wallpaper and leans on a text shadow. That is precisely
+     * the arrangement this setting exists to undo, so it gets a real bar.
+     */
+    > nav {
+      background-color: rgb(var(--glass-tint) / 1);
+      color: rgb(0 0 0 / 0.85);
+      text-shadow: none;
+      border-bottom: 1px solid var(--glass-hairline);
+    }
+
+    &.dark > nav {
+      color: rgb(255 255 255 / 0.92);
+    }
+
+    /* Mid-grey is right as a third of a mix and wrong as a solid */
+    &.dark {
+      --menu-tint: 44 44 46;
+    }
+
+    /* Both of these paint their own glyphs and stop inverting on a light bar;
+       with a solid bar the light-wallpaper case no longer applies */
+    &.menu-bar-on-light > nav {
+      color: rgb(0 0 0 / 0.85);
+    }
+  }
+
+  @media (width >= 1920px) {
+    :root {
+      --dock-inset: 116px;
+    }
+  }
+
+  /* No dock below sm, so a zoomed window gets the whole height back */
+  @media (width < 40rem) {
+    :root {
+      --dock-inset: 0px;
+    }
+  }
+}
+
+/*
+ * Three layers, because that is what the real material is doing:
+ *
+ *   1. the pane      — light tint + low blur, so the backdrop stays legible
+ *   2. the lens      — a masked ring of *extra* blur and brightness, which is
+ *                      the light bending as it passes through a thicker edge
+ *   3. the specular  — a 1px gradient rim, hot at one corner and dark at the
+ *                      opposite one, reading as a highlight rather than a border
+ *
+ * Both rings are drawn with the padding + mask-composite trick, so they occupy
+ * only the border band and leave the centre of the pane untouched.
+ */
+/* NB: deliberately sets no `position` — the popovers using this already carry
+   `absolute`/`fixed`, and a utility-level `relative` could win the cascade and
+   tear them out of place. Statically-positioned users add `relative` for the
+   pseudo-elements to anchor to. */
+@utility glass {
+  background-color: rgb(var(--glass-tint) / var(--glass-fill, var(--glass-alpha)));
+  box-shadow:
+    var(--glass-inner-glow),
+    0 0 0 0.5px var(--glass-dark-edge),
+    var(--glass-shadow);
+  backdrop-filter: blur(calc(var(--glass-blur) * var(--glass-blur-scale, 1)))
+    var(--glass-backdrop);
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    /* Keeps each layer to the border band only */
+    -webkit-mask:
+      linear-gradient(#000, #000) content-box,
+      linear-gradient(#000, #000);
+    mask:
+      linear-gradient(#000, #000) content-box,
+      linear-gradient(#000, #000);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+
+  /* 2 — the lens */
+  &::before {
+    padding: var(--glass-edge);
+    backdrop-filter: blur(calc(var(--glass-edge-blur) * var(--glass-blur-scale, 1)))
+      var(--glass-edge-filter);
+  }
+
+  /* 3 — the specular rim */
+  &::after {
+    padding: 1px;
+    background: var(--glass-specular);
+  }
+}
+
+/*
+ * Popovers carry more text than the dock, so they take a denser tint and a
+ * touch more blur — still see-through, just enough to hold small labels.
+ */
+@utility glass-thick {
+  --glass-fill: var(--glass-alpha-thick);
+  /* ×0.5 → 3px at Ultraclear, ~20px at Default, 60px at Tinted */
+  --glass-blur: 6px;
+}
+
+/* Small controls need a proportionally tighter lens band than a big panel */
+@utility glass-tight {
+  --glass-edge: 3px;
+  --glass-edge-blur: 5px;
+}
+
+/*
+ * Window chrome — title bars and sidebars. Same material, but deliberately
+ * without the lens and specular rings: those read as the edge of a floating
+ * pane, and chrome is part of a window, not a pane of its own. A ring here
+ * would draw a bright seam across the middle of every window.
+ *
+ * Denser than a popover because chrome sits directly against opaque content,
+ * and too much transparency makes the seam between them obvious.
+ */
+@utility glass-chrome {
+  background-color: rgb(var(--glass-tint) / var(--glass-chrome-alpha));
+  backdrop-filter: blur(calc(var(--glass-chrome-blur) * var(--glass-chrome-blur-scale, 1)))
+    var(--glass-backdrop);
+}
+
+/*
+ * A sidebar: the same surface as the toolbar above it. macOS 27 re-attached
+ * sidebars to the window's edge and runs the toolbar's material straight down
+ * into them — no seam, no hairline, no shade of difference between the two;
+ * the contrast is against the opaque content beside it, not the bar above.
+ * Kept as its own name so a sidebar says what it is where it is styled.
+ */
+@utility sidebar-chrome {
+  @apply glass-chrome;
+}
+
+/*
+ * A toolbar button: macOS 27 groups toolbar controls into capsules of
+ * brighter glass sitting on the chrome, each with a lit rim and the same dark
+ * half-pixel edge the floating glass has. No backdrop-filter of its own — it
+ * sits on chrome that has already done the blurring, and a second pass over
+ * a region that small would cost a layer for no visible change.
+ */
+@utility glass-control {
+  background-color: var(--glass-control);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.55),
+    0 0 0 0.5px var(--glass-dark-edge),
+    0 1px 3px rgb(0 0 0 / 0.08);
+  border-radius: 9999px;
+}
+
+/*
+ * What separates one window from the next, and the front one from the rest.
+ *
+ * A rim *and* a shadow, because in dark mode the shadow alone does nothing: it
+ * is black, cast by a near-black window, onto a dark wallpaper. Five windows
+ * open in dark mode read as one dark mass with some text on it. macOS answers
+ * that with a light hairline around every dark window, which is what the rim
+ * is — and it brightens on the front one, so focus is legible without hunting
+ * for the traffic lights.
+ *
+ * Drawn as an inset-free spread rather than a border, so it costs no layout: a
+ * border would add two pixels to every window's box, and these windows carry
+ * exact inline sizes once they have been resized.
+ */
+@utility window-shadow {
+  box-shadow: 0 0 0 1px var(--window-rim), var(--window-shadow-soft);
+
+  &.is-focused {
+    box-shadow: 0 0 0 1px var(--window-rim-focused), var(--window-shadow-front);
+  }
+
+  /*
+   * The rest of macOS 27's "which window is active": a window in the
+   * background stops drinking the wallpaper's colour through its chrome. Its
+   * title bar and sidebar go greyer, and the front window is the only one
+   * still tinted by what is behind it.
+   *
+   * Skipped under Reduce Transparency, where the chrome is opaque and there is
+   * no colour coming through to take away.
+   */
+  main:not(.reduce-transparency) &:not(.is-focused) {
+    --glass-backdrop: saturate(0.35);
+  }
+
+  main.dark:not(.reduce-transparency) &:not(.is-focused) {
+    --glass-backdrop: saturate(0.35) brightness(0.85);
+  }
+}
+
+/*
+ * A menu's material. Blur, a neutral mix, a hairline and a soft drop — and
+ * none of the lens and specular rings the floating glass carries: a real
+ * macOS 27 menu goes from backdrop to fill in a single pixel.
+ */
+@utility menu-glass {
+  background-color: rgb(var(--menu-tint) / var(--menu-alpha));
+  backdrop-filter: blur(calc(var(--menu-blur) * min(var(--glass-blur-scale, 1), 1)));
+  box-shadow:
+    inset 0 0 0 1px var(--menu-inner-edge),
+    0 0 0 1px var(--menu-edge),
+    0 12px 32px -10px rgb(0 0 0 / 0.35);
+  /* Fitted to the corner of a real one: a 13px circle */
+  border-radius: 13px;
+}
+
+/*
+ * A module: one free-standing piece of macOS 27 glass on the wallpaper — a
+ * Control Center control, a notification, a widget. Clearer than any other
+ * glass on the desktop: sampled against the gaps between modules on a real
+ * Mac, one over flat sky is within a few levels of the sky itself, with a
+ * bright pixel along its top edge; over something bright it pulls it down a
+ * little. So: a light fill, a little blur (×3.4 at the slider's Default), the
+ * lit rim, a soft drop — and no dimming of the backdrop, even in Dark, where
+ * the rest of the glass would brown an orange wallpaper and these do not.
+ */
+@utility glass-module {
+  @apply glass glass-tight relative;
+  --glass-fill: var(--cc-alpha);
+  --glass-blur: 3px;
+  --glass-backdrop: saturate(1.4);
+  --glass-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.3);
+}
+
+/* A run of toolbar buttons sharing one capsule, as 27 groups them */
+@utility toolbar-group {
+  @apply glass-control flex shrink-0 items-center gap-0.5 p-1 text-gray-600 dark:text-gray-300;
+
+  & .icon {
+    @apply size-7 p-1.5 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/10;
+  }
+}
+
+@utility flex-center {
+  @apply flex items-center justify-center;
+}
+
+@utility col-center {
+  @apply flex flex-col items-center justify-center;
+}
+
+@layer base {
+  /*
+   * The keyboard's answer to the pointer's hover states. Nothing here had a
+   * focus style at all, so tabbing through the desktop was invisible.
+   *
+   * :focus-visible rather than :focus, so the ring appears for the keyboard and
+   * stays out of the way of a click. The halo is what makes one ring work
+   * everywhere: the blue alone disappears against a blue wallpaper.
+   */
+  :focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgb(255 255 255 / 0.45);
+  }
+
+  /*
+   * NB for anything that turns the outline off: the halo above is half of the
+   * ring, not decoration on top of it — it is what makes one blue outline
+   * legible against a blue wallpaper. `outline-none` alone leaves the halo
+   * drawing a rectangle by itself, which is how the terminal's prompt ended up
+   * in a box. Every field that suppresses one suppresses both, together, at
+   * the point where it says so.
+   *
+   * The sliders in Control Center keep both: they sit on glass over the
+   * wallpaper, which is exactly the case the halo exists for.
+   */
+
+  .dark :focus-visible {
+    box-shadow: 0 0 0 4px rgb(0 0 0 / 0.5);
+  }
+
+  /* A menu item already fills with the accent colour when focused, and that
+     fill is the indicator, as it is in macOS — a ring drawn round it as well
+     was a second one no Mac shows */
+  [role="menuitem"]:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  /*
+   * The arrow everywhere, as macOS keeps it. The pointing hand is a web
+   * convention — a Mac shows the arrow over buttons, menu items, the dock and
+   * links alike — so nothing in this file sets it, and this takes back the
+   * hand the browser gives links and labels by default. The I-beam in text
+   * fields and the resize arrows at a window's edges stay: macOS shows those.
+   */
+  a,
+  button,
+  label,
+  summary,
+  select,
+  [role="button"],
+  [role="menuitem"] {
+    cursor: default;
+  }
+
+  /* A menu that holds focus itself, so the arrows work before anything is
+     highlighted. It is not a control, and wears no ring */
+  [role="menu"]:focus {
+    outline: none;
+  }
+
+  /*
+   * Everything driven by CSS — the snap ghost, the Notification Center's slide,
+   * every Tailwind transition. The GSAP timelines opt out separately, in
+   * `#utils/motion`, since a duration of zero is what they need instead.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  main {
+    @apply w-dvw h-dvh overflow-hidden;
+  }
+
+  main.desktop {
+    @apply bg-cover bg-center bg-no-repeat transition-[background-image] duration-300;
+  }
+
+  /*
+   * Derived from whichever accent is set. `--color-accent` and its `-on` pair
+   * come from React; these are the shades everything else needs — a wash to sit
+   * behind text, and a version of the colour that stays readable *as* text,
+   * which means darkening it on white and lightening it on black.
+   */
+  main {
+    --color-accent-soft: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    --color-accent-label: color-mix(in srgb, var(--color-accent) 82%, #000 18%);
+    --color-focus-ring: var(--color-accent);
+  }
+
+  main.dark {
+    --color-accent-soft: color-mix(in srgb, var(--color-accent) 26%, transparent);
+    --color-accent-label: color-mix(in srgb, var(--color-accent) 72%, #fff 28%);
+  }
+
+  /*
+   * macOS 26's icon appearances, worked out of flat artwork.
+   *
+   * Apple recolours layered icons, which is not on offer here — these are one
+   * PNG each. So Dark and Clear are filters over the whole image, and Tinted is
+   * a masked overlay in `mix-blend-mode: color`, which takes hue and saturation
+   * from the accent and leaves the icon's own light and shade underneath. That
+   * last one is the trick: it produces a monochrome icon that still has its
+   * modelling, rather than a flat accent-coloured silhouette.
+   *
+   * `--icon` is the icon's own URL, set per element, and it is what confines
+   * the overlay to the artwork instead of tinting its transparent corners.
+   */
+  .app-icon-art {
+    img {
+      @apply transition-[filter,opacity] duration-200;
+    }
+  }
+
+  .icons-dark .app-icon-art img {
+    filter: brightness(0.74) saturate(0.86) contrast(1.06);
+  }
+
+  /* Frosted rather than coloured: the wallpaper reads through the glyph */
+  .icons-clear .app-icon-art img {
+    filter: grayscale(1) brightness(1.9) contrast(0.42);
+    opacity: 0.72;
+  }
+
+  .icons-clear.dark .app-icon-art img {
+    filter: grayscale(1) brightness(0.5) contrast(0.5);
+    opacity: 0.82;
+  }
+
+  .icons-tinted .app-icon-art {
+    /* Contains the blend, so the overlay meets the icon and nothing behind it */
+    @apply relative isolate;
+
+    img {
+      filter: grayscale(1) brightness(1.18) contrast(0.82);
+    }
+
+    &::after {
+      content: "";
+      @apply pointer-events-none absolute inset-0;
+
+      background: var(--color-accent);
+      mix-blend-mode: color;
+      -webkit-mask: var(--icon) center / contain no-repeat;
+      mask: var(--icon) center / contain no-repeat;
+    }
+  }
+
+  /*
+   * Scoped to the direct child of <main>, which is only ever the menu bar. A
+   * bare `nav` also caught the phone dock, handing it this rule's z-9999 and
+   * painting it over every open app.
+   */
+  main > nav {
+    /*
+     * No background at all. Sampling a real macOS 26 bar across its bottom
+     * edge showed luminance running 110.8 -> 113.7 unbroken into the wallpaper
+     * below it: the bar contributes nothing, not even a scrim. Legibility comes
+     * from `.menu-bar-on-light`, which flips the tint when the wallpaper behind
+     * is bright — the same trick that lets the real one get away with this.
+     */
+    @apply flex justify-between items-center p-2 px-5 select-none relative z-[9999] text-white;
+
+    text-shadow: 0 0 3px rgb(0 0 0 / 0.28);
+
+    /*
+     * The bar's glyphs ship as black SVGs and are inverted to white for the
+     * dark wallpaper this bar usually sits over.
+     *
+     * Declared here rather than as an `invert` utility in the JSX, which is
+     * where it was: `.menu-bar-on-light` below has to turn the inversion back
+     * off, and a utility class lives in Tailwind's `utilities` layer. A layer
+     * beats specificity outright, so nothing this file writes in `base` can
+     * reach it — the override was losing silently and every icon in the bar,
+     * the Apple logo included, stayed white on a bright wallpaper.
+     */
+    > div > .apple-menu > button > img,
+    > div > ul img.icon-hover,
+    #control-center > button > img {
+      filter: invert(1);
+    }
+
+    /* Direct children only, so popover internals (Control Center) aren't forced into a row */
+    > div {
+      @apply flex items-center max-sm:w-full max-sm:justify-center gap-5;
+
+      &:last-child {
+        @apply max-sm:hidden;
+      }
+    }
+
+    /* The bar's own lists only. A bare `ul` also caught the lists inside
+       Control Center's Focus and Sound panes and ran them off the side. */
+    > div > ul {
+      @apply flex items-center gap-5 max-sm:hidden;
+
+      p {
+        @apply text-sm cursor-default hover:underline transition-all;
+      }
+    }
+
+    /* The app menus are a <ul> inside <nav>, so they have to opt out of the
+       row layout above — otherwise every dropdown lays out horizontally */
+    #app-menus {
+      @apply gap-0;
+
+      .dropdown {
+        @apply !flex flex-col items-stretch gap-0;
+      }
+    }
+
+    /* The actionable icons are buttons, so that a keyboard can reach them. The
+       wrapper contributes no box of its own — the icon's own hover state is
+       still the whole of the feedback. */
+    ul > li > button {
+      @apply flex items-center cursor-default;
+    }
+
+    /* The clock, which is the button that opens Notification Center. Styled by
+       class rather than by element: the <time> it wraps is the text, not the
+       control, and giving the padding to both would double it. */
+    /* A capsule like every other bar item, held highlighted while
+       Notification Center is open */
+    .clock {
+      @apply text-sm font-medium cursor-default rounded-full px-2.5 py-px transition-colors hover:bg-white/10;
+
+      &[aria-expanded="true"] {
+        @apply bg-white/15;
+      }
+    }
+
+    /* Popovers are children of <nav>, so they must opt out of its bar text */
+    .dropdown,
+    .cc-panel {
+      text-shadow: none;
+    }
+  }
+
+  /* Bright wallpaper behind the bar: dark glyphs, and the icons stop inverting */
+  main.menu-bar-on-light > nav {
+    @apply text-black/85;
+    text-shadow: 0 0 3px rgb(255 255 255 / 0.35);
+
+    > div > .apple-menu > button > img,
+    > div > ul img.icon-hover,
+    #control-center > button > img {
+      filter: none;
+    }
+
+    .apple-menu > button:hover,
+    #control-center > button:hover {
+      @apply bg-black/10;
+    }
+  }
+}
+
+@layer components {
+  /*
+   * A sidebar glyph: flat monochrome art, repainted in the accent by masking
+   * it with itself — the glyph is its own silhouette, so nothing is lost.
+   * macOS 27 put colour back in sidebar icons after Tahoe greyed them, so
+   * every sidebar uses it, not only the Finder's.
+   */
+  .accent-glyph {
+    background: var(--color-accent-label);
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+  }
+
+  .icon {
+    @apply p-1 hover:bg-gray-200 rounded hover:cursor-default dark:hover:bg-neutral-700;
+  }
+
+  .icon-hover {
+    @apply cursor-default transition-opacity hover:opacity-70;
+  }
+
+  /*
+   * A Finder item's icon, and the folder customisation macOS 26 added.
+   *
+   * The wrapper deliberately has no size of its own. It is used at 64px in the
+   * icon grid and at 14px in the path bar, and every one of those contexts
+   * already sizes `img` — those rules still reach through this, so the wrapper
+   * takes the icon's size wherever it lands and the badge follows in percent.
+   */
+  .item-icon {
+    @apply relative inline-flex shrink-0;
+  }
+
+  /*
+   * Declared on the attribute rather than on `.item-icon`, so that anything
+   * carrying a folder colour resolves the same hue — Get Info's swatches are
+   * folder artwork too, and scoping these to the icon component left all nine
+   * of them sitting at 0deg and rendering as one identical blue.
+   *
+   * The tints. One piece of artwork, rotated — the source folder sits at hue
+   * 199 and each of these was solved against that rather than guessed, because
+   * CSS hue-rotate is a matrix approximation and not a true rotation: the naive
+   * arithmetic misses by up to 40 degrees at the warm end.
+   *
+   * The saturate() nudge is there because the rotation alone leaves the warm
+   * hues looking washed against the blue they came from.
+   */
+  .item-icon[data-folder-color] img {
+    filter: hue-rotate(var(--folder-hue, 0deg)) saturate(1.15);
+  }
+
+  [data-folder-color="blue"] {
+    --folder-hue: 0deg;
+  }
+  [data-folder-color="teal"] {
+    --folder-hue: -28deg;
+  }
+  [data-folder-color="green"] {
+    --folder-hue: -67deg;
+  }
+  [data-folder-color="yellow"] {
+    --folder-hue: -143deg;
+  }
+  [data-folder-color="orange"] {
+    --folder-hue: -168deg;
+  }
+  [data-folder-color="red"] {
+    --folder-hue: -197deg;
+  }
+  [data-folder-color="pink"] {
+    --folder-hue: -224deg;
+  }
+  [data-folder-color="purple"] {
+    --folder-hue: -289deg;
+  }
+
+  /* Graphite is the one that is not a rotation — there is no hue that reads as
+     "no colour", so the saturation comes out instead */
+  .item-icon[data-folder-color="graphite"] img {
+    filter: saturate(0.12) brightness(0.96);
+  }
+
+  /*
+   * The badge, sitting on the folder's face rather than its centre: the tab
+   * along the top means the body's middle is a little below the icon's.
+   *
+   * Sized in percent so one rule serves every scale, and the width/height here
+   * override the attributes lucide renders onto its <svg>.
+   */
+  .folder-badge {
+    @apply absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 text-white;
+    width: 40%;
+    height: 40%;
+    stroke-width: 2.4;
+    /* Yellow folders are light enough that a white glyph needs its own edge */
+    filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35));
+    /*
+     * Hidden by default and switched on where there is room, rather than the
+     * other way round. At 40% of a 16px list row the glyph is 6px across with
+     * a 2.4px stroke — more stroke than symbol, and it reads as a smudge on
+     * the folder rather than as a lock. Defaulting to off means a context
+     * added later shows no badge until someone looks at it, instead of
+     * quietly shipping the smudge.
+     *
+     * The tint still tells the folders apart at those sizes, which is what
+     * macOS falls back on as its own badges get small.
+     */
+    display: none;
+  }
+
+  /* The two places an icon is drawn big enough to carry one: the Finder's icon
+     grid at 64px, and Quick Look's header icon at 80px. The child rows inside
+     that same panel are 16px and stay bare. */
+  #finder .icon-view .folder-badge,
+  #quick-look .ql-folder-icon .folder-badge {
+    display: block;
+  }
+
+  .apple-menu {
+    @apply relative;
+
+    > button {
+      /* The bar is transparent now, so the hover chip lifts rather than darkens */
+      @apply flex items-center cursor-default rounded-full px-2.5 py-px hover:bg-white/10 transition-colors;
+
+      &[aria-expanded="true"] {
+        @apply bg-white/15;
+      }
+    }
+
+    .dropdown {
+      @apply menu-glass absolute top-[27px] left-0 !flex flex-col items-stretch gap-0 min-w-52 p-[5px] z-[10000] text-gray-900 dark:text-white/90;
+
+      li {
+        @apply text-[13px] leading-4 px-3 py-1 rounded-md cursor-default transition-colors;
+
+        &:not(.divider):is(:hover, :focus-visible) {
+          @apply bg-accent text-accent-on;
+        }
+      }
+
+      .divider {
+        @apply h-px my-[5px] p-0 mx-3 cursor-default bg-black/10 hover:bg-black/10 dark:bg-white/15 dark:hover:bg-white/15;
+      }
+    }
+  }
+
+  /* The per-app menu bar. Titles are buttons; the first carries the app name. */
+  #app-menus {
+    .menu {
+      @apply relative;
+    }
+
+    /* A capsule, as 27 highlights a menu title — not a rounded rectangle */
+    > .menu > button {
+      @apply text-sm cursor-default rounded-full px-2.5 py-px transition-colors hover:bg-white/10;
+
+      &.app-name {
+        @apply font-bold;
+      }
+
+      /* An open menu keeps its title highlighted, as macOS does */
+      /* Measured off the real bar: white at about 15% over the wallpaper */
+      &.open {
+        @apply bg-white/15;
+      }
+    }
+
+    .dropdown {
+      @apply menu-glass absolute top-[27px] left-0 min-w-56 p-[5px] z-[10000] text-gray-900 dark:text-white/90;
+
+      li {
+        @apply flex items-center gap-8 text-[13px] leading-4 px-3 py-1 rounded-md cursor-default transition-colors;
+
+        /* Arrowing onto an item highlights it exactly as hovering does */
+        &:not(.disabled):not(.divider):is(:hover, :focus-visible) {
+          @apply bg-accent text-accent-on;
+        }
+
+        /* macOS greys out what doesn't apply rather than hiding it */
+        &.disabled {
+          @apply opacity-40 cursor-default;
+        }
+
+        /* The same size as the label, dimmed — not a smaller caption */
+        .shortcut {
+          @apply ml-auto opacity-45 shrink-0;
+        }
+      }
+
+      .divider {
+        @apply h-px my-[5px] mx-3 p-0 cursor-default bg-black/10 dark:bg-white/15;
+      }
+    }
+  }
+
+  main.menu-bar-on-light > nav #app-menus > .menu > button {
+    @apply hover:bg-black/10;
+
+    &.open {
+      @apply bg-black/15;
+    }
+  }
+
+  .running-dot {
+    @apply absolute -bottom-1 left-1/2 -translate-x-1/2 size-1 rounded-full bg-gray-700/90 dark:bg-gray-200/90;
+  }
+
+  nav .wifi-status {
+    @apply flex items-center;
+  }
+
+  #control-center {
+    @apply relative flex items-center;
+
+    > button {
+      @apply flex items-center cursor-default rounded-full px-2 py-1 hover:bg-white/10 transition-colors;
+
+      /* Held highlighted while open, like a menu title */
+      &[aria-expanded="true"] {
+        @apply bg-white/15;
+      }
+    }
+
+    /*
+     * macOS 27's Control Center: no panel, a column of separate glass modules
+     * pinned to the screen's right edge rather than hung off the icon that
+     * opened it. Fixed, so it lines up with the display and not with wherever
+     * the clock happens to end.
+     */
+    .cc-panel {
+      @apply fixed right-3 top-[38px] z-[10000] w-[292px] text-gray-900 dark:text-white;
+      text-shadow: none;
+    }
+
+    /* 64pt cells, 12pt gutters — a round module is one cell, a capsule two */
+    .cc-grid {
+      @apply grid gap-3;
+      grid-template-columns: repeat(4, 64px);
+      grid-auto-rows: 64px;
+    }
+
+    /* Each control is a module — see `glass-module` */
+    .cc-module {
+      @apply glass-module;
+    }
+
+    .capsule {
+      /* Label 56pt in from the edge, as measured: 14 inset + 36 disc + 6 */
+      @apply col-span-2 flex items-center gap-1.5 rounded-full p-[14px] pr-2 text-left cursor-default transition-colors;
+    }
+
+    .round {
+      @apply flex-center rounded-full cursor-default transition-colors;
+
+      /* On, a round module is a white disc with a dark glyph */
+      &.on {
+        @apply bg-white text-black;
+      }
+    }
+
+    button.cc-module:not(.on):hover {
+      --glass-fill: calc(var(--cc-alpha) + 0.1);
+    }
+
+    /* The icon disc inside a capsule: white with an accent glyph when on */
+    .tile-icon {
+      @apply flex-center size-9 shrink-0 rounded-full bg-white/20 text-current transition-colors cursor-default;
+
+      &.on {
+        @apply bg-white text-accent;
+      }
+    }
+
+    .cc-label {
+      @apply min-w-0 text-left;
+
+      h4 {
+        @apply text-[13px] font-semibold leading-4 truncate;
+      }
+
+      p {
+        @apply text-[11px] leading-[14px] opacity-70 truncate;
+      }
+    }
+
+    /* Focus: the disc toggles, the label drills in */
+    .split {
+      @apply cursor-default;
+
+      .cc-label {
+        @apply flex-1 self-stretch flex flex-col justify-center cursor-default;
+      }
+    }
+
+    .now-playing {
+      @apply col-span-2 row-span-2 flex flex-col rounded-[30px] p-[14px];
+
+      .artwork {
+        @apply size-[38px] rounded-[10px] bg-white/20;
+      }
+
+      h4 {
+        @apply mt-auto text-[13px] font-semibold;
+      }
+
+      .transport {
+        @apply mt-2 flex items-center justify-between px-1 opacity-35;
+      }
+    }
+
+    .slider {
+      @apply col-span-4 flex flex-col justify-between rounded-[26px] px-[14px] pt-2.5 pb-3;
+
+      h4 {
+        @apply text-[13px] font-semibold leading-4;
+      }
+    }
+
+    /*
+     * macOS 27's sliders: a 3pt line with a glyph at each end and no knob —
+     * the fill simply stops. Drawn as a centred strip of background on a
+     * taller input, so the hit area stays a comfortable 20px while the thing
+     * you see is the hairline. The thumb is kept, transparent, for dragging.
+     */
+    .slider-row {
+      @apply flex items-center gap-2;
+
+      .end {
+        @apply shrink-0 opacity-85;
+      }
+
+      input[type="range"] {
+        @apply h-5 flex-1 appearance-none bg-transparent cursor-default;
+        background: linear-gradient(
+            to right,
+            var(--cc-slider-fill) 0 var(--value),
+            var(--cc-slider-track) var(--value) 100%
+          )
+          center / 100% 3px no-repeat;
+        border-radius: 2px;
+
+        &::-webkit-slider-thumb {
+          @apply appearance-none w-3 h-5 opacity-0;
+        }
+
+        &::-moz-range-thumb {
+          @apply w-3 h-5 border-0 opacity-0;
+        }
+      }
+
+      .airplay {
+        @apply flex-center size-6 shrink-0 rounded-full bg-white/20 cursor-default transition-colors hover:bg-white/30;
+      }
+    }
+
+    /* A sub-pane opens as one larger module in the same column */
+    .expanded {
+      @apply rounded-[26px] p-3 space-y-3;
+    }
+
+    /* A sub-pane's header: the way back, and what you drilled into */
+    .cc-head {
+      @apply flex items-center gap-1.5;
+
+      h3 {
+        @apply text-[15px] font-semibold;
+      }
+    }
+
+    .cc-back {
+      @apply flex-center size-6 shrink-0 rounded-full cursor-default transition-colors hover:bg-black/10 dark:hover:bg-white/15;
+    }
+
+    .cc-subhead {
+      @apply text-[11px] font-semibold opacity-60;
+    }
+
+    .cc-list {
+      @apply space-y-1;
+
+      button {
+        @apply w-full flex items-center gap-2.5 rounded-full p-1.5 text-left text-[13px] font-medium cursor-default transition-colors hover:bg-white/30 dark:hover:bg-white/10;
+      }
+
+      .tile-icon {
+        @apply size-8;
+      }
+    }
+
+    /* The hairlines the real Focus pane draws above and below its list */
+    .cc-divider {
+      @apply mx-1 border-t border-black/10 dark:border-white/15;
+    }
+
+    .cc-footer {
+      @apply w-full rounded-lg px-2 py-1 text-left text-[13px] font-medium cursor-default transition-colors hover:bg-white/30 dark:hover:bg-white/10;
+    }
+  }
+
+  /* Right-click menus, wherever they're raised from — desktop or dock */
+  .context-menu {
+    @apply menu-glass fixed min-w-52 p-[5px] z-[15000] select-none text-gray-900 dark:text-white/90;
+
+    li {
+      @apply text-[13px] leading-4 px-3 py-1 rounded-md cursor-default transition-colors;
+
+      &:not(.disabled):is(:hover, :focus-visible) {
+        @apply bg-accent text-accent-on;
+      }
+
+      &.disabled {
+        @apply opacity-40 cursor-default;
+      }
+    }
+
+    .divider {
+      @apply h-px my-[5px] mx-3 p-0 cursor-default bg-black/10 hover:bg-black/10 dark:bg-white/15 dark:hover:bg-white/15;
+    }
+  }
+
+  .brightness-overlay {
+    @apply fixed inset-0 bg-black pointer-events-none z-[9998] transition-opacity duration-200;
+  }
+
+  /*
+   * Zoom, not full screen — which is what the green button and the Window menu
+   * item both call it. macOS fills the space *between* the menu bar and the
+   * dock rather than covering them, so the window stops short of the dock and
+   * keeps its corner radius, leaving the desktop visible underneath.
+   *
+   * (True full screen is the other macOS behaviour: its own Space, with the
+   * menu bar and dock hidden until you push the pointer at the edge.)
+   */
+  /*
+   * Geometry is forced throughout. Each window's own #id rule carries its
+   * natural size (#finder is w-3xl, #terminal w-xl), which outranks a class,
+   * and a window the visitor has resized additionally has inline width/height
+   * that outranks everything short of !important.
+   */
+  .tiled {
+    @apply !fixed !top-10 !max-w-none !max-h-none flex flex-col;
+
+    height: calc(100dvh - 2.5rem - var(--dock-inset)) !important;
+
+    /* Stretch the content area (the child before the resize handle) to fill */
+    > :nth-last-child(2) {
+      @apply flex-1 min-h-0 overflow-auto;
+    }
+
+    .resize-handle {
+      @apply hidden;
+    }
+  }
+
+  /* Halves leave a hairline down the middle so two tiled windows read as two */
+  .tile-fill {
+    left: 0 !important;
+    width: 100vw !important;
+  }
+
+  .tile-left {
+    left: 0 !important;
+    width: calc(50vw - 1px) !important;
+  }
+
+  .tile-right {
+    left: calc(50vw + 1px) !important;
+    width: calc(50vw - 1px) !important;
+  }
+
+  /*
+   * The ghost shown while a window is held against a screen edge. It occupies
+   * exactly the region the window will take, so it doubles as a check that the
+   * snap zones and the tile classes agree. Sits above the windows but below
+   * the dock, and never takes the pointer — the drag is still in progress.
+   */
+  .snap-preview {
+    @apply glass fixed top-10 z-[9400] pointer-events-none rounded-[var(--radius-window)];
+
+    height: calc(100dvh - 2.5rem - var(--dock-inset));
+    animation: snap-in 120ms ease-out;
+  }
+
+  .snap-fill {
+    @apply left-0 w-screen;
+  }
+
+  .snap-left {
+    @apply left-0;
+    width: calc(50vw - 1px);
+  }
+
+  .snap-right {
+    left: calc(50vw + 1px);
+    width: calc(50vw - 1px);
+  }
+
+  @keyframes snap-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Catches the click that closes the panel; deliberately undimmed, because
+     macOS slides Notification Center over an otherwise untouched desktop */
+  .notification-backdrop {
+    @apply fixed inset-0 z-[15900];
+  }
+
+  /*
+   * macOS 27's Notification Center: like its Control Center, no panel — a
+   * column of separate glass cards at the screen's right edge, notifications
+   * first and widgets under them on the widget grid (two small side by side,
+   * a medium the width of both). The column itself is transparent and only as
+   * tall as what is in it; it scrolls if that is ever taller than the screen.
+   */
+  #notification-center {
+    @apply fixed right-3 top-[38px] z-[16000] w-[344px] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 text-gray-900 dark:text-white;
+    max-height: calc(100dvh - 38px - var(--dock-inset));
+    /* Room for the cards' drop shadows, which the scroll box would clip */
+    padding: 2px 2px 12px;
+
+    animation: notification-in 260ms cubic-bezier(0.32, 0.72, 0, 1);
+
+    /* The column's title and its close button, as 27 heads it */
+    .nc-head {
+      @apply flex items-center justify-between px-1 pt-0.5 text-white;
+      text-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+
+      h3 {
+        @apply text-[17px] font-semibold;
+      }
+    }
+
+    .nc-close {
+      @apply glass-module flex-center size-[18px] rounded-full cursor-default text-white;
+    }
+
+    .notifications {
+      @apply space-y-2;
+    }
+
+    /* What stands in for the notifications while a Focus is on */
+    .notifications.silenced {
+      @apply glass-module flex flex-col items-center gap-1 rounded-[22px] p-5 text-center;
+
+      h4 {
+        @apply text-[13px] font-semibold;
+      }
+
+      p {
+        @apply text-xs opacity-70;
+      }
+    }
+
+    /*
+     * A notification: app icon, bold title, body, and the time on the
+     * right. No app-name caption over it — the icon says which app, as the
+     * real banners let it. Measured off a real one: 34px icon 12px in, text
+     * starting 57px from the edge, 13px type on 16px lines, the body wrapping
+     * rather than cut off.
+     */
+    .notification {
+      @apply glass-module w-full flex items-center gap-[11px] rounded-[20px] py-3.5 pl-3 pr-3.5 text-left cursor-default;
+
+      &:hover {
+        --glass-fill: calc(var(--cc-alpha) + 0.1);
+      }
+
+      > img {
+        @apply size-[34px] shrink-0 object-contain;
+      }
+
+      .body {
+        @apply min-w-0 flex-1;
+      }
+
+      .head {
+        @apply flex items-baseline justify-between gap-2;
+      }
+
+      h4 {
+        @apply text-[13px] font-semibold leading-4 line-clamp-2;
+      }
+
+      .time {
+        @apply shrink-0 text-[11px] opacity-60;
+      }
+
+      p {
+        @apply text-[13px] leading-4 opacity-90 line-clamp-3;
+      }
+    }
+
+    .widgets {
+      @apply grid grid-cols-2 gap-3;
+    }
+
+    .widget {
+      @apply glass-module rounded-[22px] p-3.5 text-left;
+    }
+
+    /* Small: a square on the widget grid */
+    .calendar {
+      @apply aspect-square flex flex-col;
+
+      .weekday {
+        @apply text-[11px] font-semibold uppercase tracking-wide text-red-500;
+      }
+
+      .day {
+        @apply text-[40px] font-light leading-none mt-0.5;
+      }
+
+      .month {
+        @apply mt-auto text-xs opacity-70;
+      }
+    }
+
+    .links {
+      @apply aspect-square flex flex-col;
+
+      h4 {
+        @apply text-[13px] font-semibold;
+      }
+
+      /* Fixed tiles, so the widget stays the square it sits beside */
+      ul {
+        @apply mt-auto grid grid-cols-[repeat(2,48px)] gap-2;
+      }
+
+      a {
+        @apply flex-center size-12 rounded-xl transition-transform hover:scale-105;
+      }
+
+      img {
+        @apply size-5;
+      }
+    }
+
+    /* Medium: the width of two smalls */
+    .resume {
+      @apply col-span-2 cursor-default;
+
+      &:hover {
+        --glass-fill: calc(var(--cc-alpha) + 0.1);
+      }
+
+      h4 {
+        @apply text-[13px] font-semibold;
+      }
+
+      p {
+        @apply text-xs opacity-70 mt-0.5;
+      }
+
+      .cta {
+        @apply mt-2 inline-block text-xs font-medium text-accent-label;
+      }
+    }
+  }
+
+  @keyframes notification-in {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  /*
+   * Mission Control's backdrop. Sits under the windows (which start at z-1000)
+   * so they stay legible above it, and catches the click that dismisses the
+   * overview when you pick nothing.
+   */
+  .mission-control {
+    @apply fixed inset-0 z-[999] bg-black/45;
+
+    animation: snap-in 200ms ease-out;
+  }
+
+  /*
+   * While the overview is up a window is a target, not a workspace: its
+   * contents stop taking the pointer so any click lands on the window itself,
+   * where onMouseDown focuses it and drops out of the overview.
+   */
+  main:has(> .mission-control) > section[id] {
+    @apply cursor-default;
+
+    * {
+      @apply pointer-events-none;
+    }
+
+    .resize-handle {
+      @apply hidden;
+    }
+  }
+
+  /*
+   * The grab areas for resizing: four edges and four corners, as macOS has.
+   *
+   * They sit *inside* the frame rather than straddling it, because every
+   * window clips its own overflow to keep its rounded corners — a strip hung
+   * outside would simply not be there. Narrow enough that they do not steal
+   * clicks from the content, wide enough to hit without aiming.
+   *
+   * The edges stop short of the ends so the corners own the corners, and the
+   * corners outrank them anyway where the two still meet.
+   *
+   * z-30 clears the title bar, which sits at z-20 of its own accord. Below
+   * that, the top edge was painted behind the title bar and the pointer never
+   * reached it — the one edge of the eight that silently did nothing.
+   */
+  /*
+   * The handles live inside one wrapper so that the rules which stretch or
+   * scroll "the child before the resize handles" still find the content by
+   * counting from the end. It covers the whole window, so it must not catch a
+   * pointer itself — only the eight strips inside it do.
+   */
+  .resize-handles {
+    @apply pointer-events-none absolute inset-0 z-30;
+  }
+
+  .resize-handle {
+    @apply pointer-events-auto absolute;
+  }
+
+  .resize-n,
+  .resize-s {
+    @apply inset-x-3 h-1.5 cursor-ns-resize;
+  }
+
+  .resize-e,
+  .resize-w {
+    @apply inset-y-3 w-1.5 cursor-ew-resize;
+  }
+
+  .resize-n {
+    @apply top-0;
+  }
+  .resize-s {
+    @apply bottom-0;
+  }
+  .resize-e {
+    @apply right-0;
+  }
+  .resize-w {
+    @apply left-0;
+  }
+
+  .resize-ne,
+  .resize-nw,
+  .resize-se,
+  .resize-sw {
+    @apply size-3 z-40;
+  }
+
+  .resize-nw {
+    @apply top-0 left-0 cursor-nwse-resize;
+  }
+  .resize-ne {
+    @apply top-0 right-0 cursor-nesw-resize;
+  }
+  .resize-sw {
+    @apply bottom-0 left-0 cursor-nesw-resize;
+  }
+  .resize-se {
+    @apply bottom-0 right-0 cursor-nwse-resize;
+  }
+
+  /* A window parked in the dock is a picture of itself, not a window — the
+     slot underneath it takes the click. Its contents are put beyond reach of
+     the keyboard too, with `inert` in WindowWrapper. */
+  .minimized {
+    @apply pointer-events-none;
+  }
+
+  /* Once the user resizes a window, its content column stretches to fill it */
+  .user-resized {
+    @apply flex flex-col;
+
+    > :nth-last-child(2) {
+      @apply flex-1 min-h-0 overflow-auto;
+    }
+  }
+
+  #spotlight {
+    /* No dimming: macOS 27 floats the field straight over the desktop. The
+       overlay is still here, clear, so a click anywhere else closes it. */
+    @apply fixed inset-0 z-[20000];
+
+    .panel {
+      @apply relative mx-auto mt-[20vh] w-[640px] max-w-[92vw] text-gray-900 dark:text-gray-100;
+    }
+
+    /* The field and its modes, each its own piece of glass on one line */
+    .bar {
+      @apply flex items-center gap-2;
+    }
+
+    .search-row {
+      /* The popover weight of glass, not Spotlight's near-opaque one: the
+         field holds one line of large type, and the Mac lets the wallpaper
+         through it. The dense fill is kept for the results, which are small. */
+      @apply glass glass-thick relative flex flex-1 min-w-0 items-center gap-3 h-[52px] rounded-full px-5 text-gray-600 dark:text-gray-300;
+
+      input {
+        @apply flex-1 min-w-0 bg-transparent outline-none text-[22px] text-gray-900 placeholder:text-gray-500 dark:text-gray-100 dark:placeholder:text-gray-300;
+        /* The field is the focus indicator; see the note by :focus-visible */
+        box-shadow: none;
+      }
+    }
+
+    /* The mode that is on, named inside the field as the Mac shows it */
+    .mode-token {
+      @apply shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 text-[13px] font-semibold text-accent-label;
+    }
+
+    .modes {
+      @apply flex shrink-0 items-center gap-2;
+
+      button {
+        @apply glass glass-thick glass-tight relative flex-center size-[52px] shrink-0 rounded-full cursor-default text-gray-700 transition-colors dark:text-gray-200;
+
+        &:hover {
+          --glass-fill: calc(var(--glass-alpha-thick) + 0.1);
+        }
+
+        &.selected {
+          @apply bg-accent text-accent-on;
+        }
+      }
+    }
+
+    /* Results open as a panel of their own beneath the field */
+    .results-panel {
+      @apply glass glass-thick relative mt-2 overflow-hidden rounded-[22px];
+
+      --glass-fill: var(--glass-alpha-spotlight);
+    }
+
+    .results {
+      @apply py-1.5 max-h-96 overflow-y-auto;
+
+      li {
+        @apply flex items-center gap-3 mx-1.5 px-2.5 py-2 rounded-lg cursor-default text-sm text-gray-800 dark:text-gray-200;
+
+        img {
+          @apply size-6 object-contain;
+        }
+
+        /* An action has no artwork to show, so it gets a drawn glyph on a wash
+           of the accent — the same footprint as an app icon, so the column of
+           names stays straight whichever kind of result is in the row. */
+        .action-icon {
+          @apply size-6 shrink-0 flex-center rounded-md bg-accent-soft text-accent-label;
+        }
+
+        p {
+          @apply truncate;
+        }
+
+        .category {
+          @apply ml-auto text-xs opacity-60 shrink-0;
+        }
+
+        .quick-key {
+          @apply shrink-0 rounded border px-1 py-px text-[10px] font-medium uppercase border-black/15 text-gray-500 dark:border-white/20 dark:text-gray-400;
+        }
+
+        &.selected {
+          @apply bg-accent text-accent-on;
+
+          /* On the accent, both of these have to stop drawing their own colour
+             and borrow the row's, or they read as holes punched in it */
+          .action-icon {
+            @apply bg-white/25 text-accent-on;
+          }
+
+          .quick-key {
+            @apply border-white/45 text-accent-on;
+          }
+        }
+      }
+    }
+
+    .empty {
+      @apply px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400;
+    }
+  }
+
+  /*
+   * Quick Look. Sits above the windows and below Spotlight, which is the order
+   * the two appear in: Spotlight is summoned over everything, this is summoned
+   * over the Finder.
+   */
+  #quick-look {
+    @apply fixed inset-0 z-[17000] flex-center bg-black/25;
+
+    .panel {
+      @apply glass glass-thick relative flex flex-col w-[34rem] max-w-[90vw] max-h-[76vh] overflow-hidden rounded-[22px] text-gray-900 dark:text-gray-100;
+      /* Text-bearing, and floats over arbitrary content — the same case
+         Spotlight's fill exists for */
+      --glass-fill: var(--glass-alpha-spotlight);
+    }
+
+    header {
+      @apply flex items-center gap-3 px-3 py-2.5 shrink-0;
+      border-bottom: 1px solid var(--glass-hairline);
+
+      h2 {
+        @apply flex-1 text-center text-[13px] font-semibold;
+      }
+    }
+
+    .ql-close {
+      @apply flex-center size-5 shrink-0 rounded-full bg-black/10 text-gray-700 cursor-default transition-colors hover:bg-black/20 dark:bg-white/15 dark:text-gray-200 dark:hover:bg-white/25;
+    }
+
+    .ql-open {
+      @apply flex items-center gap-1.5 shrink-0 rounded-md px-2 py-1 text-[11px] font-medium bg-black/[0.07] text-gray-700 cursor-default transition-colors hover:bg-black/15 dark:bg-white/10 dark:text-gray-200 dark:hover:bg-white/20;
+    }
+
+    .ql-body {
+      @apply flex-1 min-h-0 overflow-auto p-5;
+    }
+
+    .ql-image {
+      @apply w-full h-auto rounded-lg;
+    }
+
+    .ql-text {
+      @apply space-y-3 text-[13px] leading-relaxed;
+
+      h3 {
+        @apply text-base font-semibold;
+      }
+    }
+
+    /* The kinds with nothing to render: the icon, big, and the one fact worth
+       having — what is inside, or where it points */
+    .ql-folder,
+    .ql-link,
+    .ql-generic {
+      @apply flex flex-col items-center gap-2 text-center;
+    }
+
+    .ql-folder-icon img {
+      @apply size-20;
+    }
+
+    .ql-count {
+      @apply text-xs text-gray-500 dark:text-gray-400;
+    }
+
+    .ql-href {
+      @apply text-[13px] break-all text-accent-label;
+    }
+
+    .ql-folder ul {
+      @apply mt-2 w-full space-y-0.5 text-left text-[13px];
+
+      li {
+        @apply flex items-center gap-2 rounded-md px-2 py-1.5 bg-black/[0.04] dark:bg-white/[0.06];
+      }
+
+      img {
+        @apply size-4 object-contain;
+      }
+    }
+  }
+
+  /* Get Info, alongside Quick Look and drawn on the same footing */
+  #get-info {
+    @apply fixed inset-0 z-[17500] flex-center bg-black/25;
+
+    .panel {
+      @apply glass glass-thick relative flex flex-col w-[20rem] max-w-[90vw] max-h-[80vh] overflow-hidden rounded-[20px] text-gray-900 dark:text-gray-100;
+
+      --glass-fill: var(--glass-alpha-spotlight);
+    }
+
+    header {
+      @apply flex items-center gap-2 px-3 py-2.5 shrink-0;
+      border-bottom: 1px solid var(--glass-hairline);
+
+      h2 {
+        @apply flex-1 text-center text-[13px] font-semibold;
+      }
+    }
+
+    .gi-close {
+      @apply flex-center size-5 shrink-0 rounded-full bg-black/10 text-gray-700 cursor-default transition-colors hover:bg-black/20 dark:bg-white/15 dark:text-gray-200 dark:hover:bg-white/25;
+    }
+
+    .gi-body {
+      @apply flex-1 min-h-0 overflow-auto p-4 space-y-2;
+
+      h3 {
+        @apply pt-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400;
+      }
+    }
+
+    .gi-preview {
+      @apply flex flex-col items-center gap-1 pb-2 text-center;
+    }
+
+    .gi-icon img {
+      @apply size-16;
+    }
+
+    .gi-name {
+      @apply w-full text-[13px] font-semibold;
+    }
+
+    .gi-kind {
+      @apply text-[11px] text-gray-500 dark:text-gray-400;
+    }
+
+    .gi-colors {
+      @apply grid grid-cols-9 gap-1.5;
+
+      /* The swatch is the folder art itself, tinted by the same rule the icons
+         use — so what is being chosen is what will be drawn, not an
+         approximation of it in flat colour */
+      .swatch {
+        @apply block aspect-square w-full cursor-default rounded-md bg-cover transition-transform hover:scale-110;
+
+        background-image: url("/images/folder.webp");
+        background-position: center;
+        background-repeat: no-repeat;
+        filter: hue-rotate(var(--folder-hue, 0deg)) saturate(1.15);
+
+        &.selected {
+          @apply ring-2 ring-accent ring-offset-1;
+        }
+      }
+
+      /* Graphite is the one that is not a rotation; see the icons */
+      .swatch[data-folder-color="graphite"] {
+        filter: saturate(0.12) brightness(0.96);
+      }
+    }
+
+    .gi-badges {
+      @apply grid grid-cols-7 gap-1.5;
+
+      button {
+        @apply flex-center aspect-square w-full cursor-default rounded-lg bg-black/[0.07] text-gray-700 transition-colors hover:bg-black/15 dark:bg-white/10 dark:text-gray-200 dark:hover:bg-white/20;
+
+        &.selected {
+          @apply bg-accent text-accent-on hover:bg-accent;
+        }
+      }
+    }
+
+    .gi-reset {
+      @apply mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs text-gray-700 transition-colors dark:text-gray-300;
+
+      &:not(:disabled) {
+        @apply cursor-default hover:bg-black/10 dark:hover:bg-white/10;
+      }
+
+      &:disabled {
+        @apply opacity-40;
+      }
+    }
+  }
+
+  /*
+   * The boot screen is styled in `index.html`, not here.
+   *
+   * It is the one thing on the site that has to paint before this file has
+   * finished downloading — it exists to cover the wait for it — so styling it
+   * from here made it wait for the thing it was covering. Left as a signpost
+   * rather than deleted silently, because this is where anyone would look.
+   */
+
+  #settings {
+    /* Accent and icon style pushed this past the bottom of a laptop screen, so
+       the panes scroll inside the window the way Resume and TextEdit do */
+    @apply w-xl absolute top-32 left-1/3 window-shadow rounded-[var(--radius-window)] overflow-hidden flex flex-col max-h-[calc(100dvh-12rem)];
+
+    > :nth-last-child(2) {
+      @apply min-h-0 overflow-y-auto;
+    }
+
+    h2 {
+      @apply font-bold text-sm text-center w-full;
+    }
+
+    .settings-content {
+      @apply p-6 bg-white dark:bg-neutral-900;
+
+      .section-title {
+        @apply flex items-center justify-between;
+
+        h3 {
+          @apply text-base font-semibold text-gray-800 dark:text-gray-100;
+        }
+
+        button {
+          @apply flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-800 cursor-default transition-colors dark:hover:text-gray-200;
+        }
+      }
+
+      .hint {
+        @apply text-xs text-gray-400 mt-1 mb-5;
+      }
+
+      .appearance {
+        @apply flex gap-3 mb-7;
+
+        button {
+          @apply flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-700 cursor-default transition-colors hover:bg-gray-100 dark:border-neutral-600 dark:text-gray-200 dark:hover:bg-neutral-800;
+
+          &.selected {
+            @apply border-accent ring-1 ring-accent text-accent-label;
+          }
+        }
+      }
+
+      /* A clear swatch and a tinted one either side of the track, as
+         System Settings lays it out */
+      .glass-slider {
+        @apply flex items-center gap-3 mb-7;
+
+        input {
+          @apply flex-1 cursor-default disabled:cursor-default disabled:opacity-40;
+          accent-color: var(--color-accent);
+        }
+
+        .swatch {
+          @apply size-4 shrink-0 rounded-[5px];
+        }
+
+        /* An empty pane: two outlines offset, the way Apple draws "clear" */
+        .clear {
+          border: 1.5px solid rgb(0 0 0 / 0.45);
+          box-shadow: 3px -3px 0 -1.5px rgb(0 0 0 / 0.3);
+        }
+
+        .tinted {
+          @apply bg-gray-500 dark:bg-gray-400;
+        }
+
+        :where(.dark) & .clear {
+          border-color: rgb(255 255 255 / 0.55);
+          box-shadow: 3px -3px 0 -1.5px rgb(255 255 255 / 0.35);
+        }
+      }
+
+      /* macOS shows the accents as a row of plain dots, checked when picked */
+      .accent-swatches {
+        @apply flex flex-wrap gap-2.5 mb-7;
+
+        button {
+          @apply size-6 rounded-full cursor-default transition-transform hover:scale-110;
+
+          border: 1px solid rgb(0 0 0 / 0.12);
+
+          &.selected {
+            outline: 2px solid var(--color-accent);
+            outline-offset: 2px;
+          }
+        }
+      }
+
+      .wallpaper-grid {
+        @apply grid grid-cols-4 gap-4;
+
+        li {
+          @apply flex flex-col items-center gap-1.5;
+
+          /* "Golden Gate Sunset" does not fit a quarter of the window on one
+             line, and a wrapped name should wrap about its thumbnail */
+          p {
+            @apply text-xs text-center text-gray-600 dark:text-gray-300;
+          }
+        }
+
+        .wallpaper-thumb {
+          @apply w-full aspect-video rounded-lg bg-cover bg-center cursor-default border border-gray-200 hover:scale-105 transition-transform dark:border-neutral-600;
+
+          &.selected {
+            @apply ring-2 ring-accent ring-offset-2 dark:ring-offset-neutral-900;
+          }
+
+          &.add {
+            @apply flex-center bg-gray-100 text-gray-400 hover:text-gray-600 dark:bg-neutral-800 dark:hover:text-gray-300;
+          }
+        }
+      }
+    }
+  }
+
+  #about {
+    @apply w-sm absolute top-40 left-[38%] window-shadow rounded-[var(--radius-window)] overflow-hidden;
+
+    h2 {
+      @apply font-bold text-sm text-center w-full;
+    }
+
+    .about-content {
+      @apply col-center p-8 pt-4 bg-white dark:bg-neutral-900 dark:text-gray-100;
+
+      img {
+        @apply w-40 object-contain;
+      }
+
+      h3 {
+        @apply text-xl font-bold mt-3;
+      }
+
+      .subtitle {
+        @apply text-xs text-gray-400 mb-5;
+      }
+
+      ul {
+        @apply w-full space-y-1.5 mb-6;
+
+        li {
+          @apply flex justify-between text-sm;
+
+          span:first-child {
+            @apply text-gray-500 dark:text-gray-400;
+          }
+
+          span:last-child {
+            @apply font-medium text-gray-800 dark:text-gray-200;
+          }
+        }
+      }
+
+      button {
+        @apply text-sm bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded-md px-4 py-1 cursor-default transition-colors dark:bg-neutral-800 dark:hover:bg-neutral-700 dark:border-neutral-600;
+      }
+    }
+  }
+
+  /* Never rendered below the phone breakpoint — App swaps in the phone shell */
+  #welcome {
+    @apply text-gray-200 flex flex-col justify-center items-center absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 select-none;
+  }
+
+  #dock {
+    /*
+     * Above the windows (z-1000+), because the dock floats over them in macOS
+     * and magnified icons rise well past its own slab — at z-50 the enlarged
+     * icon was sliced off by whatever window sat above it. Still below the
+     * menu bar and the brightness overlay, both of which cover the dock too.
+     */
+    @apply absolute bottom-5 left-1/2 -translate-x-1/2 z-[9500] select-none max-sm:hidden;
+
+    /* The dock is a floating glass slab, rounded far more than before Tahoe */
+    .dock-container {
+      @apply glass glass-tight relative justify-between rounded-[26px] p-2 flex items-end gap-1.5;
+    }
+
+    /*
+     * The app's name above its icon, the way the dock labels one.
+     *
+     * react-tooltip nests a content wrapper inside the bubble and gives both
+     * `background: inherit` — that is how it paints the arrow the same colour
+     * as the plate. With a translucent fill the tint therefore lands twice,
+     * one rounded box inside the other. The wrapper is stripped back to bare
+     * text and the material lives on the bubble alone.
+     *
+     * The arrow is the same problem in miniature, solved the same way — see
+     * where it is clipped below.
+     *
+     * The `!` prefixes are not decoration — react-tooltip ships its own class
+     * for each of these and would otherwise win on order.
+     */
+    .tooltip {
+      @apply !w-fit !rounded-md !px-2 !py-[3px] !text-center !text-[11px] !leading-4 !opacity-100;
+
+      background-color: rgb(var(--glass-tint) / var(--glass-chrome-alpha)) !important;
+      backdrop-filter: blur(var(--glass-chrome-blur)) var(--glass-backdrop);
+      border: 1px solid var(--glass-hairline);
+      box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.35);
+      color: #1d1d1f !important;
+
+      .dark & {
+        color: #f5f5f7 !important;
+      }
+
+      .react-tooltip-content-wrapper {
+        @apply !p-0;
+        background: none !important;
+      }
+
+      /*
+       * The arrow is react-tooltip's 11px square turned 45°, positioned so
+       * half of it sits under the plate. That buried half is what tinted the
+       * plate a second time. Clipping the square to the half that points away
+       * leaves the triangle and nothing behind it, so the fill lands once.
+       *
+       * Rotated 45°, the corner that ends up pointing down is the bottom
+       * right one — so those are the two edges that carry the hairline, and
+       * the triangle to keep is the one they meet in.
+       */
+      .react-tooltip-arrow {
+        clip-path: polygon(100% 0, 100% 100%, 0 100%);
+        border-right: 1px solid var(--glass-hairline);
+        border-bottom: 1px solid var(--glass-hairline);
+        backdrop-filter: blur(var(--glass-chrome-blur)) var(--glass-backdrop);
+        /*
+         * react-tooltip parks the square so that its centre — which is the
+         * flat edge of the half being kept — lands *inside* the plate, which
+         * is the doubled tint all over again in a smaller place. A rotated
+         * square's centre is half its diagonal from the tip, so this drops it
+         * to the plate's own edge, less 1px of overlap to stop the plate's
+         * hairline drawing a line across the base of the arrow.
+         */
+        bottom: calc(1px - var(--rt-arrow-size) / 1.414) !important;
+      }
+    }
+
+    .dock-icon {
+      @apply size-14 3xl:size-20 cursor-default;
+
+      img {
+        @apply object-cover object-center;
+      }
+    }
+
+    /*
+     * Where a minimized window parks. Deliberately close to empty: the window
+     * itself lands on top of it, so this is the well underneath rather than
+     * anything you look at. It is visible for the length of the flight, which
+     * is the dock opening a gap for what is on its way in.
+     *
+     * Square, while a window thumbnail is not, so the well shows above and
+     * below it — the same letterboxing the real dock has.
+     */
+    .dock-slot {
+      @apply size-14 3xl:size-20 shrink-0 cursor-default rounded-lg bg-black/10 dark:bg-white/10;
+    }
+
+    /* Full-height hairline separating the apps from Trash, as in macOS */
+    .dock-divider {
+      @apply self-stretch w-px mx-1.5 my-1 rounded-full bg-black/15 dark:bg-white/25;
+    }
+  }
+
+  /*
+   * Traffic lights. macOS greys them on any window that isn't frontmost and
+   * re-colours the whole group the moment you hover it, so an inactive window
+   * still shows you where its controls are.
+   */
+  #window-controls {
+    @apply flex gap-2;
+
+    /*
+     * macOS 27's lights are glass again — Aqua's gel buttons redrawn in Liquid
+     * Glass. The colour stays a flat background-color, so focus and hover can
+     * keep swapping it exactly as before; the glass is layered over it as
+     * images, and reads the same over red, amber, green or the resting grey:
+     *
+     *   - a bright lens across the top half, the light source catching the dome
+     *   - a softer bounce welling up from the bottom edge, light passing through
+     *   - a hairline rim and a faint inner shade to give the dome its depth
+     */
+    button {
+      @apply relative size-3.5 rounded-full cursor-default;
+      /* Grey by default; colour arrives from :focused or :hover below */
+      @apply bg-black/20 dark:bg-white/25;
+
+      background-image:
+        radial-gradient(
+          ellipse 62% 40% at 50% 20%,
+          rgb(255 255 255 / 0.8),
+          rgb(255 255 255 / 0.12) 65%,
+          rgb(255 255 255 / 0) 100%
+        ),
+        radial-gradient(
+          circle at 50% 115%,
+          rgb(255 255 255 / 0.35),
+          rgb(255 255 255 / 0) 55%
+        );
+      box-shadow:
+        inset 0 0 0 0.5px rgb(0 0 0 / 0.22),
+        inset 0 -1px 2px rgb(0 0 0 / 0.14);
+
+      /* The press springs back past its rest size, the way 27's buttons now
+         animate on iOS and macOS alike. The overshoot is in the curve. */
+      transition:
+        background-color 150ms ease,
+        transform 380ms cubic-bezier(0.34, 1.9, 0.64, 1);
+
+      &:active {
+        transform: scale(0.8);
+        transition-duration: 150ms, 90ms;
+      }
+    }
+
+    /*
+     * The ×, − and + are drawn as strokes rather than typed as characters.
+     * Typed, they inherit the font's glyph metrics: − and × sit on the maths
+     * axis, which is above the optical centre, so the minus in particular rode
+     * visibly high inside its circle — and it would land differently again on
+     * a machine resolving system-ui to something other than SF.
+     *
+     * Two bars per button, rotated, gives exact centring and a weight we set.
+     */
+    button::before,
+    button::after {
+      content: "";
+      @apply absolute left-1/2 top-1/2 rounded-full opacity-0 transition-opacity;
+      width: var(--glyph-length, 7px);
+      height: 1.6px;
+      margin-left: calc(var(--glyph-length, 7px) / -2);
+      margin-top: -0.8px;
+      background: rgb(0 0 0 / 0.65);
+    }
+
+    /* Diagonals need to be shorter to stay inside the circle */
+    .close {
+      --glyph-length: 6.5px;
+
+      &::before {
+        transform: rotate(45deg);
+      }
+      &::after {
+        transform: rotate(-45deg);
+      }
+    }
+
+    /* A single bar — the second stroke is the one that has to go */
+    .minimize::after {
+      @apply hidden;
+    }
+
+    .maximize::after {
+      transform: rotate(90deg);
+    }
+
+    /* Glyphs surface on hover of the whole group, as macOS does */
+    &:hover button::before,
+    &:hover button::after {
+      @apply opacity-100;
+    }
+
+    .zoom {
+      @apply relative flex;
+    }
+
+    /*
+     * Tiling options, revealed by resting on the green button. Sits inside the
+     * window, so it needs to clear the title bar without escaping the window's
+     * own overflow-hidden.
+     */
+    /* Anchored from the green button rather than centred on it: the controls
+       sit close to the window's left edge, and a centred menu was clipped by
+       the window's own overflow-hidden. */
+    .tile-menu {
+      @apply glass glass-thick absolute left-0 top-6 z-[10001] flex gap-1.5 p-1.5 rounded-xl;
+
+      button {
+        /* Reset the traffic-light sizing these inherit from the group */
+        @apply size-auto rounded-lg bg-transparent px-2.5 py-1.5 text-[11px] whitespace-nowrap text-gray-800 transition-colors hover:bg-accent hover:text-accent-on dark:text-gray-100;
+
+        &::before,
+        &::after {
+          content: none;
+        }
+      }
+    }
+  }
+
+  /* Only the frontmost window gets coloured lights */
+  .is-focused #window-controls,
+  #window-controls:hover {
+    .close {
+      @apply bg-[#ff6157];
+    }
+    .minimize {
+      @apply bg-[#ffc030];
+    }
+    .maximize {
+      @apply bg-[#2acb42];
+    }
+  }
+
+  #window-header {
+    /*
+     * Top corners stay concentric with the window's own radius. It also has to
+     * sit above the content area: glass-chrome's backdrop-filter opens a
+     * stacking context, so without this the tiling popover was painted behind
+     * whatever the window renders below the title bar.
+     */
+    @apply glass-chrome relative z-20 flex items-center justify-between gap-3 px-4 py-2.5 rounded-t-[var(--radius-window)] select-none text-sm text-gray-500 dark:text-gray-400;
+
+    /* No hairline under it any more: in 27 the toolbar runs straight into the
+       sidebar as one surface, and the opaque content is the only edge */
+
+    /* An unfocused title dims rather than disappears, as macOS does */
+    h2 {
+      @apply text-gray-400 transition-colors dark:text-gray-500;
+    }
+  }
+
+  .is-focused #window-header h2 {
+    @apply text-gray-700 dark:text-gray-200;
+  }
+
+  #safari {
+    /*
+     * A height of its own, where the other windows take their content's. A
+     * web page has no natural height to offer — an iframe is 150px tall until
+     * told otherwise — so the window sizes the page rather than the reverse.
+     */
+    @apply w-4xl h-[38rem] max-h-[calc(100dvh-8rem)] flex flex-col absolute top-32 left-2/12 window-shadow rounded-[var(--radius-window)] overflow-hidden;
+
+    /*
+     * A window is resized by hand and has nothing to do with the size of the
+     * screen, so its toolbar is laid out against its *own* width. Media
+     * queries would answer the wrong question entirely: a narrow window on a
+     * wide display is exactly the case that was breaking.
+     */
+    container: window / inline-size;
+
+    .toolbar-nav {
+      @apply toolbar-group ml-3;
+    }
+
+    .toolbar-actions {
+      @apply toolbar-group;
+    }
+
+    /*
+     * min-w-0 twice over, on the group and on the field inside it. A flex item
+     * refuses to shrink below its content, and an <input> claims a default
+     * width of about twenty characters however little room it is given — which
+     * is what pushed the placeholder, and the icons after it, out through the
+     * side of the window.
+     */
+    .address {
+      @apply flex min-w-0 flex-1 items-center justify-center gap-3 px-3;
+    }
+
+    .toolbar-nav,
+    .toolbar-actions {
+      button {
+        @apply flex-center rounded-full cursor-default disabled:opacity-35 disabled:pointer-events-none;
+      }
+    }
+
+    .search {
+      @apply glass-control flex min-w-0 w-full max-w-md items-center gap-2 px-3.5 py-1.5 dark:text-gray-100;
+
+      /* Centred at rest, as Safari's field is; editing reads from the left */
+      input {
+        @apply min-w-0 flex-1 truncate bg-transparent text-center outline-none placeholder:text-gray-400 focus:text-left;
+        box-shadow: none;
+      }
+
+      /* Not an `.icon`: that class pads, and at this size the padding left
+         a glyph six pixels across */
+      .reload {
+        @apply flex-center -mr-1.5 size-5 shrink-0 rounded-full cursor-default text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100;
+      }
+    }
+
+    /*
+     * What Safari itself drops as it narrows, in the order it drops it: the
+     * page actions first, then the sidebar and history, and the shield last.
+     * The address field is the one thing that survives all the way down.
+     */
+    @container window (width < 44rem) {
+      .toolbar-actions {
+        @apply hidden;
+      }
+    }
+
+    @container window (width < 34rem) {
+      .toolbar-nav {
+        @apply hidden;
+      }
+    }
+
+    @container window (width < 26rem) {
+      .address > .icon {
+        @apply hidden;
+      }
+    }
+
+    /*
+     * The surface has to span the whole window, not the reading column, and
+     * it is the one thing below the toolbar: the child that `.tiled` and
+     * `.user-resized` stretch.
+     */
+    .browser-view {
+      @apply relative flex-1 min-h-0 bg-white dark:bg-neutral-900;
+
+      iframe {
+        @apply absolute inset-0 size-full border-0 bg-white;
+      }
+    }
+
+    /* Safari's load progress, as a bar along the foot of the toolbar */
+    .progress {
+      @apply absolute inset-x-0 top-0 z-10 h-0.5 origin-left bg-accent;
+      animation: page-load 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+    }
+
+    .start-page {
+      @apply absolute inset-0 overflow-auto p-10 space-y-12;
+
+      /* 40px a side is a tenth of a narrow window. The reading column matters
+         more than the margin once there is little of either. */
+      @container window (width < 34rem) {
+        @apply px-6 py-8;
+      }
+
+      > * {
+        @apply max-w-3xl mx-auto;
+      }
+
+      h2 {
+        @apply text-xl font-bold text-gray-800 mb-6 dark:text-gray-100;
+      }
+
+      .favorites {
+        @apply grid gap-x-3 gap-y-5;
+        grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+
+        button {
+          @apply w-full flex flex-col items-center gap-2 p-1.5 rounded-xl cursor-default transition-colors hover:bg-black/5 dark:hover:bg-white/10;
+        }
+
+        .tile {
+          @apply flex-center size-16 rounded-2xl text-3xl font-semibold text-white shadow-sm;
+        }
+
+        .label {
+          @apply w-full truncate text-center text-xs text-gray-700 dark:text-gray-300;
+        }
+      }
+
+      /* gap, not space-x: the latter puts a margin on every child but the
+         first, which in a grid offsets the cell rather than the track */
+      .blog-post {
+        @apply grid grid-cols-12 gap-5;
+
+        img {
+          /* aspect-square reserves the box before the file loads */
+          @apply size-full aspect-square rounded-md object-cover;
+        }
+
+        .content {
+          @apply col-span-10 space-y-3;
+
+          p {
+            @apply text-xs text-gray-500 dark:text-gray-400;
+          }
+
+          h3 {
+            @apply font-semibold text-base text-gray-800 dark:text-gray-100;
+          }
+
+          a {
+            @apply text-accent-label text-xs hover:underline flex items-center gap-3;
+          }
+        }
+      }
+    }
+
+    .refused {
+      @apply absolute inset-0 flex flex-col items-center justify-center gap-3 p-10 text-center;
+
+      h2 {
+        @apply text-xl font-semibold text-gray-800 dark:text-gray-100;
+      }
+
+      p {
+        @apply max-w-sm text-sm text-gray-500 dark:text-gray-400;
+      }
+
+      button {
+        @apply mt-2 rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-white cursor-default hover:brightness-110;
+      }
+    }
+  }
+
+  /* Races most of the way and then crawls, so a slow page never looks done
+     before its load event says it is */
+  @keyframes page-load {
+    from {
+      transform: scaleX(0.05);
+    }
+    to {
+      transform: scaleX(0.9);
+    }
+  }
+
+  /* See interactionStarted in WindowWrapper */
+  .window-interacting iframe {
+    @apply pointer-events-none;
+  }
+
+  #terminal {
+    @apply w-xl absolute top-32 left-1/12 window-shadow rounded-[var(--radius-window)] overflow-hidden;
+
+    #window-header {
+      @apply bg-[#38393b]/75 backdrop-blur-xl;
+      border-bottom-color: rgb(255 255 255 / 0.1);
+
+      /* Dims when unfocused like every other title; this rule carries two ids
+         so it has to restate the focused colour rather than inherit it */
+      h2 {
+        @apply font-bold text-sm text-center w-full text-gray-500;
+      }
+    }
+
+    &.is-focused #window-header h2 {
+      @apply text-gray-300;
+    }
+
+    .terminal-screen {
+      @apply h-80 overflow-y-auto bg-[#1d1e20]/95 backdrop-blur-md p-3 font-roboto text-[13px] leading-relaxed text-gray-100 cursor-text;
+
+      p {
+        @apply whitespace-pre-wrap break-words;
+
+        &.input {
+          @apply text-gray-400;
+        }
+
+        &.error {
+          @apply text-red-400;
+        }
+      }
+
+      .prompt-line {
+        @apply flex items-center gap-2;
+
+        .prompt {
+          @apply text-[#00A154] font-semibold shrink-0;
+        }
+
+        input {
+          @apply flex-1 bg-transparent outline-none caret-[#00A154] text-gray-100;
+          /* The caret is the indicator here — the halo drew a box round it */
+          box-shadow: none;
+        }
+      }
+    }
+  }
+
+  #contact {
+    @apply max-w-2xl absolute top-60 left-5/12 window-shadow rounded-[var(--radius-window)] overflow-hidden dark:text-gray-100;
+
+    h2 {
+      @apply font-bold text-sm text-center w-full;
+    }
+
+    h3 {
+      @apply text-xl font-semibold;
+    }
+
+    ul {
+      @apply flex items-center gap-3;
+
+      li {
+        @apply rounded-lg p-3 w-60 hover:-translate-y-0.5 hover:scale-105 origin-center transition-all duration-300;
+
+        a {
+          @apply space-y-5;
+        }
+
+        p {
+          @apply font-semibold text-sm text-white;
+        }
+      }
+    }
+  }
+
+  #whiteboard {
+    @apply w-3xl h-[34rem] absolute top-20 left-1/6 window-shadow rounded-[var(--radius-window)] overflow-hidden flex flex-col bg-white dark:bg-neutral-900;
+
+    h2 {
+      @apply font-bold text-sm text-center w-full;
+    }
+
+    .toolbar-group {
+      @apply flex items-center gap-2;
+
+      button {
+        @apply p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 transition-colors;
+      }
+    }
+
+    .whiteboard-body {
+      @apply relative flex-1 min-h-0 flex flex-col bg-white;
+    }
+
+    .whiteboard-toolbar {
+      @apply absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 dark:bg-neutral-800/90 backdrop-blur-md shadow-md border border-black/10 dark:border-white/10;
+
+      .tool-group,
+      .color-group,
+      .width-group {
+        @apply flex items-center gap-1;
+      }
+
+      .divider {
+        @apply w-px h-4 bg-black/15 dark:bg-white/15 mx-1;
+      }
+
+      button {
+        @apply size-7 rounded-full flex items-center justify-center text-gray-700 dark:text-gray-200 hover:bg-black/10 dark:hover:bg-white/10 transition-colors;
+
+        &.selected {
+          @apply bg-blue-500 text-white hover:bg-blue-600;
+        }
+      }
+
+      .color-dot {
+        @apply size-5 rounded-full border-2 border-transparent hover:scale-110 transition-transform;
+
+        &.selected {
+          @apply border-gray-900 dark:border-white scale-110;
+        }
+      }
+
+      .width-btn .dot {
+        @apply rounded-full bg-current block;
+      }
+    }
+
+    .whiteboard-canvas-wrap {
+      @apply flex-1 w-full h-full min-h-0 cursor-crosshair touch-none;
+
+      canvas {
+        @apply block w-full h-full;
+      }
+    }
+  }
+
+  #photos {
+    /* No percent-translate here: GSAP preserves yPercent, which breaks maximize */
+    @apply max-w-3xl absolute top-28 left-1/4 window-shadow rounded-[var(--radius-window)] overflow-hidden;
+
+    .sidebar {
+      @apply sidebar-chrome w-3/12 flex-none flex flex-col p-5 dark:text-gray-200;
+      border-right: 1px solid var(--glass-hairline);
+
+      h2 {
+        @apply text-xs font-medium text-gray-400 mb-1;
+      }
+
+      ul {
+        li {
+          @apply flex space-y-1 items-center gap-2 px-3 py-2 rounded-md cursor-default transition-colors;
+
+          &:first-child {
+            @apply bg-black/[0.07] dark:bg-white/10;
+
+            p {
+              @apply font-semibold;
+            }
+          }
+
+          img {
+            @apply w-4;
+          }
+
+          p {
+            @apply text-sm font-medium;
+          }
+        }
+      }
+    }
+
+    .gallery {
+      @apply flex-1 p-5 bg-white dark:bg-neutral-900;
+
+      /*
+       * Square thumbnails that fill the width, the way the Photos library
+       * does — not the hand-placed mosaic this used to be.
+       *
+       * That mosaic gave each of the four photos its own cell by :nth-child,
+       * so a fifth one added to `gallery` landed unplaced, and the five fixed
+       * columns were only ever right at one window width. This grid is told a
+       * minimum thumbnail instead and works out the rest, which is also what
+       * the phone's does.
+       */
+      ul {
+        @apply grid gap-2.5;
+        grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+
+        li > button {
+          @apply block w-full cursor-default overflow-hidden rounded-lg;
+
+          img {
+            @apply size-full aspect-square object-cover;
+          }
+        }
+      }
+    }
+  }
+
+  #resume {
+    @apply w-fit absolute top-16 left-7/12 window-shadow rounded-[var(--radius-window)] overflow-hidden flex flex-col max-h-[calc(100dvh-8rem)];
+
+    #window-header {
+      h2 {
+        @apply font-bold text-sm text-center flex-1;
+      }
+    }
+
+    /* The PDF scrolls inside the window instead of growing past the screen */
+    > :nth-last-child(2) {
+      @apply min-h-0 overflow-y-auto;
+    }
+
+    /* The shell is transparent now, so the page itself is the opaque surface */
+    .react-pdf__Document {
+      @apply bg-white;
+    }
+
+    /* Holds the page's natural 612x792pt while the pdf.js chunk downloads */
+    .resume-loading {
+      @apply flex-center w-[612px] h-[792px] bg-gray-100 text-sm text-gray-400 dark:bg-neutral-800 dark:text-gray-500;
+    }
+  }
+
+  #finder {
+    @apply absolute w-3xl left-40 top-20 window-shadow overflow-hidden rounded-[var(--radius-window)];
+
+    .sidebar {
+      @apply sidebar-chrome w-48 flex flex-col p-5 space-y-3;
+      border-right: 1px solid var(--glass-hairline);
+
+      h3 {
+        @apply text-xs font-medium text-gray-400 mb-1;
+      }
+
+      ul {
+        @apply space-y-1;
+
+        /* 27's sidebar selection: a neutral pill and a heavier label. The
+           glyph keeps the accent — that is where the colour lives now */
+        .active {
+          @apply bg-black/[0.07] font-semibold text-gray-900 dark:bg-white/10 dark:text-white;
+        }
+
+        .not-active {
+          @apply text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-neutral-700;
+        }
+
+        /* The <li> is a bare wrapper; the button is the whole row, so the
+           hover fill and the focus ring cover the same box the pointer does */
+        li > button {
+          @apply w-full flex items-center gap-2 px-3 py-2 rounded-md cursor-default transition-colors;
+        }
+
+        /* The projects list draws its folders through ItemIcon, which carries
+           no size of its own — every other context sizes `img` by a descendant
+           rule and this one sized it by a class on the element instead */
+        .item-icon img {
+          @apply w-4;
+        }
+      }
+    }
+
+    /* A segmented control in a toolbar capsule; the picked segment is a
+       neutral pill inside it, as 27 draws them, not a raised white chip */
+    .view-switcher {
+      @apply toolbar-group;
+
+      button {
+        @apply flex-center rounded-full px-2.5 py-1 text-gray-500 cursor-default transition-colors hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100;
+
+        &.selected {
+          @apply bg-black/[0.08] text-gray-900 dark:bg-white/15 dark:text-white;
+        }
+      }
+    }
+
+    .content {
+      @apply flex-1 min-w-0 flex flex-col bg-white dark:bg-neutral-900;
+    }
+
+    /*
+     * Icons flow in a grid rather than being placed by hand. Each item used to
+     * carry a Tailwind position string in the constants, which meant every new
+     * file needed coordinates picked for it and could silently overlap another.
+     */
+    .icon-view {
+      @apply flex-1 min-h-0 overflow-auto p-6 grid gap-x-4 gap-y-6 content-start;
+      grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+
+      li > button {
+        @apply w-full flex flex-col items-center gap-2 p-2 rounded-lg cursor-default transition-colors hover:bg-black/5 dark:hover:bg-white/10;
+
+        img {
+          @apply size-16 object-contain object-center;
+        }
+
+        p {
+          @apply text-[13px] text-center font-medium leading-tight rounded-md px-1.5 dark:text-gray-200;
+        }
+
+        /*
+         * The accent goes behind the name rather than behind the whole tile,
+         * which is what the Finder does and what keeps the artwork readable —
+         * a full-bleed fill turns every icon into a coloured square. The tile
+         * gets a wash so the target still reads as picked out.
+         */
+        &.selected {
+          @apply bg-black/[0.06] dark:bg-white/10;
+
+          p {
+            @apply bg-accent text-accent-on;
+          }
+        }
+      }
+    }
+
+    /* The scroll box is the wrapper, not the table: a table given a height
+       stretches its rows to fill it instead of keeping them compact. */
+    .list-view {
+      @apply flex-1 min-h-0 overflow-auto;
+
+      table {
+        @apply w-full text-left border-collapse;
+      }
+
+      th {
+        @apply sticky top-0 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 bg-gray-50 dark:bg-neutral-800 dark:text-gray-400;
+        border-bottom: 1px solid var(--glass-hairline);
+      }
+
+      /* The row takes focus rather than a control inside it, so the keyboard
+         gets the same highlight the pointer does instead of a ring around a
+         single cell */
+      tbody tr {
+        @apply cursor-default transition-colors;
+
+        &:is(:hover, :focus-visible) {
+          @apply bg-accent text-accent-on;
+          outline: none;
+          box-shadow: none;
+        }
+      }
+
+      td {
+        @apply px-4 py-1.5 text-[13px] align-middle dark:text-gray-200;
+      }
+
+      .name {
+        @apply flex items-center gap-2 min-w-0;
+      }
+
+      img {
+        @apply size-4 shrink-0 object-contain;
+      }
+
+      .kind {
+        @apply text-gray-500 dark:text-gray-400;
+      }
+
+      tr:is(:hover, :focus-visible) .kind {
+        @apply text-white/80;
+      }
+
+      tr.selected {
+        @apply bg-accent text-accent-on;
+
+        .kind {
+          @apply text-accent-on/80;
+        }
+      }
+    }
+
+    .column-view {
+      @apply flex-1 min-h-0 flex;
+
+      > ul {
+        @apply w-1/2 min-w-0 overflow-auto p-1.5 space-y-0.5;
+
+        &:first-child {
+          border-right: 1px solid var(--glass-hairline);
+        }
+
+        li > button {
+          @apply w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[13px] cursor-default transition-colors hover:bg-black/5 dark:text-gray-200 dark:hover:bg-white/10;
+
+          &.selected {
+            @apply bg-accent text-accent-on hover:bg-accent;
+          }
+        }
+
+        img {
+          @apply size-4 shrink-0 object-contain;
+        }
+
+        .chevron {
+          @apply ml-auto shrink-0 opacity-50;
+        }
+      }
+    }
+
+    .path-bar {
+      @apply flex items-center gap-1.5 px-3 py-1.5 text-[11px] text-gray-500 shrink-0 dark:text-gray-400;
+      border-top: 1px solid var(--glass-hairline);
+
+      img {
+        @apply size-3.5 object-contain;
+      }
+
+      .sep {
+        @apply opacity-50;
+      }
+
+      .count {
+        @apply ml-auto shrink-0;
+      }
+    }
+  }
+
+  #txtfile {
+    @apply w-md absolute top-36 right-32 window-shadow rounded-[var(--radius-window)] overflow-hidden flex flex-col max-h-[calc(100dvh-12rem)];
+
+    h2 {
+      @apply font-bold text-sm text-center w-full;
+    }
+
+    /* Long notes scroll inside the window instead of growing past the screen */
+    > :nth-last-child(2) {
+      @apply min-h-0 overflow-y-auto;
+    }
+  }
+
+  #imgfile {
+    @apply w-xl absolute top-40 left-2/12 window-shadow rounded-[var(--radius-window)] overflow-hidden;
+
+    h2 {
+      @apply font-bold text-sm text-center w-full;
+    }
+  }
+
+  /*
+   * The four surfaces that mix their own translucency rather than reading the
+   * tokens — the terminal's two, and the phone's pill and search sheet. They
+   * have to be named individually, there being no token between them and the
+   * setting.
+   *
+   * And they have to live in this layer. The tokens above sit in `base`, which
+   * is right for them; these targets are declared in `components` — the phone's
+   * in mobile.css, the terminal's further up this file — and a cascade layer
+   * beats specificity and source order both, so a `base` rule aimed at them
+   * loses however it is written. That is exactly how it failed first time: the
+   * menu bar went solid and the terminal did not move at all.
+   */
+  .reduce-transparency {
+    /* Dropping the blur is not enough on its own — each of these carries its
+       own alpha as well, and a 75% background is still a see-through one */
+    #terminal #window-header {
+      @apply bg-[#38393b];
+
+      backdrop-filter: none;
+    }
+
+    #terminal .terminal-screen {
+      @apply bg-[#1d1e20];
+
+      backdrop-filter: none;
+    }
+
+    .search-pill {
+      background: rgb(28 28 30 / 1);
+      backdrop-filter: none;
+    }
+
+    .search-sheet {
+      background: rgb(18 18 20 / 1);
+      backdrop-filter: none;
+    }
+  }
+
+}
