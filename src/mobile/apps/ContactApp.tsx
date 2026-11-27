@@ -12,8 +12,8 @@ const ContactApp = () => {
   const { language, t } = useTranslation();
   const roleLabel =
     language === "zh-CN"
-      ? "全栈与 AI 开发者"
-      : "Full-stack & AI developer";
+      ? "Java 全栈开发 · AI 工程实践"
+      : "Java Full-Stack & AI Engineer";
 
   return (
     <AppFrame title={t("contact.title")}>

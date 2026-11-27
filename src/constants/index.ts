@@ -330,28 +330,24 @@ const browserFavorites: BrowserFavorite[] = [
 
 const techStack: TechStackEntry[] = [
   {
-    category: "Frontend",
-    items: ["React.js", "Next.js", "TypeScript"],
-  },
-  {
-    category: "Mobile",
-    items: ["React Native", "Expo", "Swift", "SwiftUI"],
-  },
-  {
-    category: "Styling",
-    items: ["Tailwind CSS", "Sass", "CSS"],
-  },
-  {
     category: "Backend",
-    items: ["Node.js", "Express", "NestJS", "Hono"],
+    items: ["Java", "Spring Boot", "Spring Cloud", "MyBatis-Plus"],
+  },
+  {
+    category: "Frontend",
+    items: ["Vue 3", "React", "TypeScript", "Tailwind CSS"],
   },
   {
     category: "Database",
-    items: ["MongoDB", "PostgreSQL"],
+    items: ["MySQL", "Redis", "MinIO"],
   },
   {
-    category: "Dev Tools",
-    items: ["Git", "GitHub", "Docker"],
+    category: "DevOps",
+    items: ["Docker", "Kubernetes", "Nginx", "Shell / PowerShell"],
+  },
+  {
+    category: "AI Eng",
+    items: ["Prompt Engineering", "LLM API", "Copilot / Cursor / Claude"],
   },
 ];
 
@@ -438,7 +434,7 @@ const aboutSpecs: AboutSpec[] = [
  * The address the Contact window prints and Spotlight's actions write to the
  * clipboard. One copy, so the two can never disagree about where mail goes.
  */
-const contactEmail = "contact@latodev.pro";
+const contactEmail = "kikock@qq.com";
 
 /**
  * The Focuses Control Center offers. Apple's own defaults, minus the ones that

@@ -193,9 +193,9 @@ export const en: TranslationSchema = {
 
   // 联系我
   "contact.title": "Contact Me",
-  "contact.heading": "Let's connect",
+  "contact.heading": "kikock · Java Full-Stack & AI Engineer",
   "contact.description":
-    "Got an idea? A bug to squash? or just wanna talk tech? I'm in.",
+    "Focused on enterprise full-stack architecture and delivery (Spring Boot/Cloud, Vue3, Docker/K8s), rule engines, offline DevOps, and AI-assisted engineering. Reach out anytime!",
 
   // 简历
   "resume.title": "Resume.pdf",

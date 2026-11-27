@@ -187,8 +187,9 @@ export const zhCN: TranslationSchema = {
 
   // 联系我
   "contact.title": "联系我",
-  "contact.heading": "保持联系",
-  "contact.description": "有新点子、技术交流或项目合作想法？随时欢迎联系。",
+  "contact.heading": "kikock · Java 全栈 & AI 工程实践",
+  "contact.description":
+    "专注企业级全栈架构与交付（Spring Boot/Cloud · Vue3 · Docker/K8s），聚焦规则引擎、内网离线自动化部署与 AI 辅助研发。欢迎技术交流或项目合作，随时联系！",
 
   // 简历
   "resume.title": "Resume.pdf",
